@@ -1,6 +1,7 @@
 // The original controls remain the serial controller's single source of truth.
 // The kit is mounted once. No log snapshots, messages or device data enter React.
 import './app.mjs'
+import { installMainSelects } from './glass-selects.jsx'
 import { installDialogGlass } from './glass-dialogs.jsx'
 import { installPrimaryGlass } from './glass-primary.jsx'
 import { useLayoutEffect } from 'react'
@@ -226,6 +227,7 @@ function installControls() {
 
 installControls()
 installDialogGlass()
+installMainSelects()
 
 // Independent fixed controls keep their own fallback if enhancement fails.
 installPrimaryGlass()
