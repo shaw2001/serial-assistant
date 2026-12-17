@@ -32,3 +32,37 @@ test('log pane keeps 50,000 lines; raw records stay bounded but cover the retain
   assert(m.records.length>=50000&&m.records.length<=62500,'records '+m.records.length);
   assert.equal(m.records.at(-1).seq,70000);
 });
+
+test('dense control bytes do not allocate a raw fragment per byte; rebuild and HEX stay lossless',()=>{
+  for(const [mode,byte,symbol] of [['crlf',10,'␊'],['lf',13,'␍'],['cr',10,'␊'],['none',0,'␀'],['auto',0,'␀']]){
+    const m=new LogModel('utf-8',mode),chunk=Buffer.alloc(65536,byte);
+    for(let i=1;i<=8;i++)m.append(r(i,chunk));
+    assert.equal(m.rowCount,64);assert.equal(m.rowBytes,524288);
+    assert.equal(m.partCount,m.rowCount);
+    for(const row of m.rows){
+      assert.equal(row.parts.length,1);
+      assert.equal(row.text,symbol.repeat(8192));
+      assert.deepEqual(Buffer.from(m.prefix(row,8192)),chunk.subarray(0,8192));
+    }
+    m.setEncoding('ascii');assert.equal(m.partCount,64);
+    m.clear();assert.equal(m.rowCount,0);assert.equal(m.partCount,0);
+  }
+});
+
+test('tiny reads are bounded by a separate fragment budget and preserve source IDs',async()=>{
+  const {LOG_PART_CAP}=await import('../src/renderer/model.mjs');
+  const m=new LogModel('utf-8','none'),one=r(0,Buffer.from('a'));
+  for(let seq=1;seq<=LOG_PART_CAP+10;seq++)m.append({...one,seq});
+  assert(m.trimmed>0);assert(m.partCount<=LOG_PART_CAP);
+  assert.equal(m.partCount,m.rows.reduce((n,row)=>n+row.parts.length,0));
+  assert.equal(m.rows.at(-1).sources.at(-1),LOG_PART_CAP+10);
+  assert.equal(m.rowBytes,m.partCount);
+  m.setNewline('auto');assert.equal(m.partCount,m.records.length);
+});
+
+test('zero-byte SYS diagnostics still count toward the row and record budgets',()=>{
+  const m=new LogModel(),text='warning'.repeat(100);
+  m.append({...r(1,Buffer.alloc(0),'SYS'),text});
+  assert.equal(m.rowBytes,2*text.length);assert(m.recordBytes>=m.rowBytes);
+  m.clear();assert.equal(m.rowBytes,0);assert.equal(m.recordBytes,0);
+});

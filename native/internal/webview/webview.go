@@ -56,6 +56,8 @@ type webview struct {
 	m          sync.Mutex
 	bindings   map[string]interface{}
 	dispatchq  []func()
+
+	zoomDisabled bool
 }
 
 type WindowOptions struct {
@@ -133,8 +135,20 @@ func NewWithOptions(options WebViewOptions) WebView {
 		log.Fatal(err)
 	}
 
+	// Disable only WebView2 page zoom (Ctrl+wheel and zoom shortcuts).
+	// Leave scrolling, OS DPI, text-size controls and assistive gestures alone.
+	if err := settings.PutIsZoomControlEnabled(false); err != nil {
+		log.Printf("disable page zoom: %v", err)
+	} else if enabled, err := settings.GetIsZoomControlEnabled(); err != nil {
+		log.Printf("read page zoom setting: %v", err)
+	} else {
+		w.zoomDisabled = !enabled
+	}
+
 	return w
 }
+
+func (w *webview) PageZoomDisabled() bool { return w.zoomDisabled }
 
 type rpcMessage struct {
 	ID     int               `json:"id"`

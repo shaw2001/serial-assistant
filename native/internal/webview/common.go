@@ -26,6 +26,9 @@ const (
 type WebView interface {
 	BlockedNavigations() uint64
 
+	// PageZoomDisabled reports the WebView2 setting read back at startup.
+	PageZoomDisabled() bool
+
 	// BackgroundState is the put_DefaultBackgroundColor HRESULT and the
 	// colour read back as 0xAARRGGBB.
 	BackgroundState() (hr uint32, argb uint32)

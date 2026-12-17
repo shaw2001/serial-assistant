@@ -799,6 +799,7 @@ func main() {
 					return nil, errors.New("原生页面安全检查失败。")
 				}
 				data["blockedNavigations"] = w.BlockedNavigations()
+				data["pageZoomDisabled"] = w.PageZoomDisabled()
 				data["readyMs"] = time.Since(started).Milliseconds()
 				data["runtime"] = "Go + WebView2"
 				if data["version"] != version || data["fontReady"] != true || data["layoutOK"] != true {
