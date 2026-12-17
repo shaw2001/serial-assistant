@@ -393,17 +393,7 @@ html,body{background:#eef2fb;color:var(--tx1)}
 #sui2 .su-seg{
   --segments:3;--step:0;position:relative;isolation:isolate;gap:0;padding:3px;
   height:32px;display:grid;grid-template-columns:repeat(var(--segments),1fr)}
-#sui2 .su-send-seg:not(:has([data-el=terminal-toggle])),#sui2 .su-kind-seg{--segments:2}
-/* Direct mode sends keystrokes immediately. Keep its amber lens and explicit
-   mode label visible even when the input has focus. */
-#sui2 .su-send.su-terminal-active :is(.su-bytes,.su-history,[data-action=expand-input],.su-period,.su-send-button){display:none}
-#sui2 .su-terminal-active .su-send-seg::before{
-  background:linear-gradient(#fffadf,#ffcd72);box-shadow:inset 0 1px 1px white,0 0 0 1px #d7850d,0 2px 4px #8233082e}
-#sui2 .su-terminal-active .su-send-seg button[aria-pressed="true"]{color:#703000}
-#sui2 .su-terminal-active .su-inp{background:#fffaf0;border-color:#cc7811}
-#sui2 .su-terminal-active .su-inp:focus-within{box-shadow:0 0 0 3px #f9a12e47}
-#sui2 .su-terminal-active .su-inp::before{content:"直通";width:auto;height:auto;transform:none;border:0;
-  color:#713600;background:#ffe3a6;border-radius:999px;padding:2px 7px;font:600 11px var(--ui)}
+#sui2 .su-send-seg,#sui2 .su-kind-seg{--segments:2}
 #sui2 .su-kind-seg{width:fit-content}
 #sui2 .su-seg:has(>button:nth-child(2)[aria-pressed=true]){--step:1}
 #sui2 .su-seg:has(>button:nth-child(3)[aria-pressed=true]){--step:2}
@@ -743,7 +733,6 @@ html,body{background:#eef2fb;color:var(--tx1)}
 #sui2 .su-kit,#sui2 .su-kit-tabs{display:inline-flex;flex:none;align-items:center;gap:8px}
 #sui2 .su-kit-tabs[inert]{opacity:.5}
 #sui2.su-with-kit .su-log-tools{gap:8px;background:none;box-shadow:none;padding:0;border:0}
-#sui2.su-with-kit .su-send.su-terminal-active [data-control=send]{display:none}
 #sui2.su-with-kit .su-send{gap:8px}
 #sui2.su-with-kit .su-inp{min-width:170px}
 @media(max-width:1120px){
@@ -751,4 +740,30 @@ html,body{background:#eef2fb;color:var(--tx1)}
   #sui2.su-with-kit .su-opt{gap:4px}
   #sui2.su-with-kit .su-opt .su-mini{padding:0 5px}
   #sui2.su-with-kit .su-inp{padding-left:6px;gap:3px}
+}
+
+
+/* The port dock uses the same upstream GlassTabs as the mode selector. The
+   close action stays outside the radio group so dragging/arrowing never closes
+   a port. Leave the canvas unobstructed for the lens overshoot. */
+#sui2 .su-kit[data-control=sessions]{min-width:0;flex:0 1 auto;gap:6px}
+#sui2 .su-kit[data-control=sessions]:empty{display:none}
+#sui2 .su-kit-session-track{min-width:0}
+#sui2 .su-kit-session-track [role=radio]{min-width:0}
+#sui2 .su-kit-session-track [role=radio] > span.relative{min-width:0}
+#sui2 .su-kit-device{display:flex;align-items:center;gap:5px;min-width:0}
+#sui2 .su-kit-device-name{overflow:hidden;text-overflow:ellipsis;max-width:100px}
+#sui2 .su-kit-device .su-status-dot.ok{box-shadow:none}
+#sui2 .su-kit-session-close{
+  display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:999px;
+  background:#ffffff7a;color:var(--tx2);cursor:pointer}
+#sui2 .su-kit-session-close:hover{background:#ffe9ec;color:#a91f34}
+@media(max-width:1510px){
+  #sui2.su-with-kit .su-header:has(.su-tab-wrap:nth-child(2)){grid-template-columns:auto minmax(0,max-content) auto 1fr auto auto}
+}
+@media(max-width:1199px){
+  #sui2 .su-kit-device-name{max-width:76px}
+}
+@media(max-width:1024px){
+  #sui2.su-with-kit .su-inp{min-width:132px}
 }
