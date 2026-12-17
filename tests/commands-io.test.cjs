@@ -84,7 +84,7 @@ test('collapsed sidebar is a clean rail with an expand button; state persists; o
     assert(q('#sui2').classList.contains('su-rail-off'));assert.equal(btn.title,'展开侧栏');assert.equal(btn.getAttribute('aria-expanded'),'false');
     assert.equal(w.localStorage.getItem('sa-rail'),'off');
     const css=await fs.readFile('src/renderer/app.css','utf8');
-    assert.match(css,/#sui2\.su-rail-off \.su-commands>:not\(\.su-rh\),#sui2\.su-rail-off \.su-rh>:not\(\.su-rh-title\):not\(\[data-action="toggle-rail"\]\)\{display:none!important\}/);
+    assert.match(css,/#sui2\.su-rail-off \.su-commands>:not\(\.su-rh\),#sui2\.su-rail-off \.su-rh>:not\(\.su-rh-title\):not\(\[data-action="toggle-rail"\]\):not\(\[data-primary-kit="toggle-rail"\]\)\{display:none!important\}/);
     assert(!/su-rail-off[^{]*\{font-size:0\}/.test(css),'no more font-size:0 hack');
     btn.click();assert(!q('#sui2').classList.contains('su-rail-off'));assert.equal(btn.title,'收起侧栏');
     // overflow badge

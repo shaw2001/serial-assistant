@@ -29,7 +29,7 @@ import (
 )
 
 // version is injected at build time: -ldflags "-X main.version=1.2.3"
-var version = "0.5.1"
+var version = "0.5.2"
 
 const releaseRepo = "shaw2001/serial-assistant"
 
@@ -318,7 +318,8 @@ func main() {
 	stopMemoryLog := diag.watchMemory(service)
 	defer stopMemoryLog()
 	var quitting, closing atomic.Bool
-	var smokeDone atomic.Bool
+	var smokeDone, smokeProbeStarted atomic.Bool
+	var smokeBlockedBefore atomic.Uint64
 	var original uintptr
 	// refreshHost re-applies the WebView2 bounds to the full client rectangle,
 	// makes the controller visible and forces the host and its WebView2 child
@@ -793,17 +794,36 @@ func main() {
 			showFirst("page-ready")
 			if smoke {
 				log.Printf("ready probe=%v version=%v font=%v layout=%v blocked=%d unauthorized=%v", data["securityProbe"], data["version"], data["fontReady"], data["layoutOK"], w.BlockedNavigations(), data["unauthorizedRejected"])
+				failProbe := func(message string) (any, error) {
+					log.Print(message)
+					quitting.Store(true)
+					w.Dispatch(func() { postMessage.Call(uintptr(w.Window()), 0x10, 0, 0) })
+					return nil, errors.New(message)
+				}
 				if data["securityProbe"] != true {
+					if !smokeProbeStarted.CompareAndSwap(false, true) {
+						return nil, nil
+					}
 					initial, _ := json.Marshal(data)
 					w.Dispatch(func() {
-						w.Eval(`(async()=>{let rejected=false;try{await window.__enqueue({id:999999,method:'initialize',args:[],token:'invalid'})}catch{rejected=true}const meta=document.createElement('meta');meta.httpEquiv='refresh';meta.content='0;url=https://security-probe.invalid/';document.head.appendChild(meta);setTimeout(()=>window.serialAPI.ready({...` + string(initial) + `,securityProbe:true,unauthorizedRejected:rejected}),500)})()`)
+						smokeBlockedBefore.Store(w.BlockedNavigations())
+						w.Eval(`(async()=>{let rejected=false;try{await window.__enqueue({id:999999,method:'initialize',args:[],token:'invalid'})}catch{rejected=true}const meta=document.createElement('meta');meta.httpEquiv='refresh';meta.content='0;url=https://security-probe.invalid/';document.head.appendChild(meta);await window.serialAPI.ready({...` + string(initial) + `,securityProbe:true,unauthorizedRejected:rejected})})()`)
 					})
 					return nil, nil
 				}
-				if w.BlockedNavigations() == 0 || data["unauthorizedRejected"] != true {
-					return nil, errors.New("原生页面安全检查失败。")
+				if !smokeProbeStarted.Load() || data["unauthorizedRejected"] != true {
+					return failProbe("Windows smoke: unauthorized native message was not rejected")
 				}
-				data["blockedNavigations"] = w.BlockedNavigations()
+				// The bridge ACK and WebView2 NavigationStarting travel over
+				// different channels. In particular, a renderer's ready message
+				// can reach this goroutine before WebView2 handles meta refresh.
+				// Keep the UI thread free to cancel the real navigation.
+				blocked, observed := waitForSmokeNavigationBlock(smokeBlockedBefore.Load(), w.BlockedNavigations, 8*time.Second)
+				if !observed {
+					return failProbe("Windows smoke: WebView2 did not report a blocked navigation")
+				}
+				log.Printf("Windows smoke: verified blocked navigation count=%d", blocked)
+				data["blockedNavigations"] = blocked
 				data["pageZoomDisabled"] = w.PageZoomDisabled()
 				data["readyMs"] = time.Since(started).Milliseconds()
 				data["runtime"] = "Go + WebView2"

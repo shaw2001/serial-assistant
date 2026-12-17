@@ -1,6 +1,8 @@
 // The original controls remain the serial controller's single source of truth.
 // The kit is mounted once. No log snapshots, messages or device data enter React.
 import './app.mjs'
+import { installDialogGlass } from './glass-dialogs.jsx'
+import { installPrimaryGlass } from './glass-primary.jsx'
 import { useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
@@ -61,10 +63,22 @@ function installControls() {
     button?.click()
   }
   // The original radio control owns the directional arrows and Space. Home
-  // and End remain the desktop app's first/last session shortcuts.
+  // and End remain the desktop app's first/last session shortcuts. Delete
+  // is local to a focused port radio (never to inputs or the log surface).
   dock.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
-        !e.target.closest('[role=radio]') || !['Home','End'].includes(e.key) || !fields('overlay').hidden) return
+        !['Home','End','Delete'].includes(e.key) || !fields('overlay').hidden) return
+    const radio = e.target.closest('[role=radio]')
+    if (!radio) return
+    if (e.key === 'Delete') {
+      const index = radio.querySelector('[data-kit-port-index]')?.dataset.kitPortIndex
+      const close = index == null ? null : dock.querySelector('[data-kit-close-index="' + index + '"]')
+      if (close) {
+        e.preventDefault()
+        if (!e.repeat) close.click()
+      }
+      return
+    }
     const items = [...sessionTabs.querySelectorAll('[data-session]')]
     const options = [...dock.querySelectorAll('[role=radio]')]
     const index = e.key === 'Home' ? 0 : items.length - 1
@@ -73,49 +87,77 @@ function installControls() {
     options[index].focus()
     chooseSession(items[index].dataset.session)
   })
-  let focusAfterClose = null
+  let dockFocus = null
+  dock.addEventListener('focusin', e => {dockFocus = e.target})
+  function positionCloseButtons() {
+    const base = dock.getBoundingClientRect()
+    const labels = dock.querySelectorAll('[data-kit-close-slot]')
+    const buttons = dock.querySelectorAll('[data-kit-session-close]')
+    labels.forEach((label, index) => {
+      const box = label.getBoundingClientRect(), button = buttons[index]
+      if (!button) return
+      button.style.left = (box.left + box.width / 2 - base.left) + 'px'
+      button.style.top = (box.top + box.height / 2 - base.top) + 'px'
+    })
+  }
   function SessionDock({items}) {
     const current = items.find(item => item.selected)
-    const options = items.map(item => ({
+    const canClose = items.length > 1
+    const itemKey = items.map(item => item.id).join('|')
+    const options = items.map((item,index) => ({
       value: item.id,
       'aria-label': item.details || item.name,
-      label: <span className="su-kit-device" title={item.details} id={'su-kit-port-' + item.id}>
+      label: <span className="su-kit-device" title={item.details} id={'su-kit-port-' + item.id}
+        data-kit-port-index={index}>
         <i aria-hidden="true" className={'su-status-dot ' + item.dot}/>
         <span className="su-kit-device-name">{item.name}</span>
         {item.unread && <span className="su-tab-unread" aria-hidden="true">{item.unread}</span>}
+        {canClose && <span data-kit-close-slot="" aria-hidden="true"/>}
       </span>,
     }))
     useLayoutEffect(() => {
       if (!current) return
-      // The upstream segmented control uses radios. The content is a named
-      // region instead of a tabpanel when the enhanced control is mounted.
+      // The upstream radio group remains unchanged; separate buttons align
+      // to decorative, noninteractive slots at the end of its options.
+      positionCloseButtons()
       workspace.setAttribute('role','region')
       workspace.setAttribute('aria-labelledby','su-kit-port-' + current.id)
-      for (const button of dock.querySelectorAll('[role=radio]')) button.setAttribute('aria-controls', workspace.id)
-      if (focusAfterClose && !items.some(item => item.id === focusAfterClose.id)) {
-        const active = document.activeElement
-        if (active === focusAfterClose.origin || active === document.body) {
+      for (const button of dock.querySelectorAll('[role=radio]')) {
+        button.setAttribute('aria-controls', workspace.id)
+        if (canClose) button.setAttribute('aria-keyshortcuts','Delete')
+        else button.removeAttribute('aria-keyshortcuts')
+      }
+      if (dockFocus && !dockFocus.isConnected) {
+        dockFocus = null
+        if (document.activeElement === document.body) {
           dock.querySelector('[role=radio][aria-checked=true]')?.focus()
         }
-        focusAfterClose = null
       }
     })
+    useLayoutEffect(() => {
+      if (!canClose || !window.ResizeObserver) return
+      const resize = new ResizeObserver(positionCloseButtons)
+      resize.observe(dock)
+      for (const radio of dock.querySelectorAll('[role=radio]')) resize.observe(radio)
+      return () => resize.disconnect()
+    }, [itemKey, canClose])
     if (!current) return null
     return <>
       <GlassTabs aria-label="多串口会话" options={options} value={current.id} onValueChange={chooseSession}
         size="sm" className="su-kit-session-track" highlightClassName="bg-sky-100"/>
-      {items.length > 1 && <button type="button" className="su-kit-session-close" data-kit-session-close=""
-        aria-label={'关闭当前会话：' + current.name} title={'关闭当前会话：' + current.name}
-        onClick={e => {
-          if (e.detail > 1 || !fields('overlay').hidden) return
-          const source = [...sessionTabs.querySelectorAll('[data-close-session]')]
-            .find(button => button.dataset.closeSession === current.id)
-          if (!source || source.hidden) return
-          focusAfterClose = {id: current.id, origin: e.currentTarget}
-          source.click()
-        }}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10m0-10L7 17"/></svg>
-      </button>}
+      {canClose && items.map((item,index) =>
+        <button key={item.id} type="button" className="su-kit-session-close"
+          data-kit-session-close={item.id} data-kit-close-index={index} data-glass-skip=""
+          aria-label={'关闭会话：' + item.name} title={'关闭会话：' + item.name}
+          onClick={e => {
+            if (e.detail > 1 || !fields('overlay').hidden) return
+            const source = [...sessionTabs.querySelectorAll('[data-close-session]')]
+              .find(button => button.dataset.closeSession === item.id)
+            if (!source || source.hidden) return
+            source.click()
+          }}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8m0-8-8 8"/></svg>
+        </button>)}
     </>
   }
   // Fail open for a React fault. The components themselves handle missing WebGL.
@@ -183,3 +225,7 @@ function installControls() {
 }
 
 installControls()
+installDialogGlass()
+
+// Independent fixed controls keep their own fallback if enhancement fails.
+installPrimaryGlass()

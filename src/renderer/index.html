@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>串口助手 v0.5.1</title>
+<title>串口助手</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -134,11 +134,11 @@
         <label class="su-mini" title="发送编码"><span class="su-sr">发送编码</span><select data-el="encoding"><option value="utf-8">UTF-8</option><option value="ascii">ASCII</option><option value="gbk">GBK</option></select></label>
         <label class="su-mini" title="行尾"><span class="su-sr">追加结尾符</span><select data-el="ending"><option value="none">无结尾</option><option value="cr">+CR</option><option value="lf">+LF</option><option selected value="crlf">+CRLF</option></select></label>
       </div>
-      <label class="su-period" title="周期发送">
+      <div class="su-period" title="周期发送">
         <button data-action="periodic" data-el="periodic" type="button">周期</button>
         <input data-el="interval" max="3600000" min="10" step="10" type="number" value="1000" aria-label="周期间隔">
         <span>ms</span>
-      </label>
+      </div>
       <span class="su-sr" data-el="periodic-note" hidden></span>
       <button class="su-btn su-send-button" data-action="send" data-el="send" disabled type="button">发送</button>
     </div>
@@ -166,7 +166,7 @@
       <div class="su-stat-row"><span class="su-recd"><i></i>落盘中</span><span data-el="rate">0 B/s</span><span data-el="uptime">00:00:00</span></div>
       <span class="su-status-dot" data-el="status-dot" hidden></span>
       <span class="su-sr" data-el="status">未连接</span>
-      <span class="su-sr" data-el="version">v0.5.1</span>
+      <span class="su-sr" data-el="version"></span>
       <span class="su-sr" data-el="records">0 条显示</span>
       <span class="su-sr" data-el="session-info">本地运行 · 就绪</span>
       <span class="su-sr" data-el="health"></span>
