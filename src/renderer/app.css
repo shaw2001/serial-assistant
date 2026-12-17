@@ -791,7 +791,11 @@ html,body{background:#eef2fb;color:var(--tx1)}
 #sui2 .su-dialog.su-glass-panel{display:flex;flex-direction:column;overflow:visible;padding:18px 20px 12px}
 #sui2 .su-dialog.su-glass-panel .su-dialog-heading{flex:none;margin-bottom:8px}
 #sui2 .su-dialog.su-glass-panel .su-dialog-body{
-  min-height:0;overflow:auto;padding:5px 8px 12px;margin:0 -8px}
+  min-height:0;min-width:0;overflow:auto;margin-inline:-19px}
+#sui2 .su-dialog.su-glass-panel .su-dialog-content{
+  /* Canvas halos are paint, not form layout. Preserve a gutter for them;
+     the native popover top layer can leave this box without clipping. */
+  contain:paint;min-width:0;padding:5px 19px 16px}
 #sui2 .su-display-pop.su-glass-panel{background:transparent}
 #sui2 .su-more-pop.su-glass-panel{padding:8px;background:transparent}
 #sui2 .su-glass-field{min-width:0;max-width:100%}
@@ -867,7 +871,6 @@ html,body{background:#eef2fb;color:var(--tx1)}
 @media(prefers-reduced-motion:reduce){
   #sui2 [data-slot=select-content][data-open] :is([role=listbox],[role=option]){animation-delay:0ms}
 }
-#sui2 .su-dialog.su-glass-panel .su-dialog-body{overflow-x:hidden;padding-inline:18px;margin-inline:-18px}
 #sui2 .su-dialog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #sui2 .su-kit-select-form,#sui2 .su-kit-select-inline{min-width:0;width:100%}
 #sui2 .su-kit-select-inline [data-slot=select-label]{
