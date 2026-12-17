@@ -1,4 +1,4 @@
 docs/*.json text eol=lf
 docs/*.csv text eol=lf
 # Vendored original Liquid Glass source, including on Windows.
-src/renderer/components/liquid-glass/* text eol=lf
+src/renderer/components/liquid-glass/** text eol=lf
