@@ -29,7 +29,7 @@ import (
 )
 
 // version is injected at build time: -ldflags "-X main.version=1.2.3"
-var version = "0.5.1"
+var version = "0.5.2"
 
 const releaseRepo = "shaw2001/serial-assistant"
 

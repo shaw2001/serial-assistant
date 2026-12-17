@@ -8,7 +8,7 @@ const { JSDOM } = require('jsdom');
 const { build } = require('esbuild');
 const { defaults } = require('../src/main/config.cjs');
 
-test('original GlassTabs dock switches ports without opening/closing; explicit close affects only current session', async () => {
+test('original GlassTabs dock switches ports and closes any tab without remounting the active session', async () => {
   const bundle = await build({
     entryPoints: ['src/renderer/browser.jsx'], alias: {'@': path.resolve('src/renderer')}, jsx: 'automatic',
     bundle: true, platform: 'browser', write: false, minify: true,
@@ -19,6 +19,7 @@ test('original GlassTabs dock switches ports without opening/closing; explicit c
   const w = dom.window, q = s => w.document.querySelector(s);
   const radios = () => [...w.document.querySelectorAll('[data-control=sessions] [role=radio]')];
   const selected = () => q('[data-control=sessions] [aria-checked=true]')?.textContent;
+  const close = n => q('[data-kit-session-close="session-' + n + '"]');
   async function until(predicate) {
     const deadline = Date.now() + 4000;
     while (!predicate()) {
@@ -27,7 +28,8 @@ test('original GlassTabs dock switches ports without opening/closing; explicit c
     }
   }
   const config = defaults(), calls = [];
-  config.devices = ['COM5','COM8','COM9'].map((device, n) => ({
+  let batch, release;
+  config.devices = ['COM5','COM8','COM9','COM11'].map((device, n) => ({
     id: 'session-' + n, path: device, baud: 115200, receiveEncoding: 'utf-8',
   }));
   w.TextDecoder = TextDecoder;
@@ -45,13 +47,16 @@ test('original GlassTabs dock switches ports without opening/closing; explicit c
     listPorts: async () => config.devices.map(d => ({path:d.path})),
     preview: async () => ({bytes:[]}),
     open: async (id,o) => { calls.push(['open',id]);return status(id,o); },
-    remove: async id => { calls.push(['remove',id]); },
-    onBatch(){}, onClosing(){},
+    remove: async id => {
+      calls.push(['remove',id]);
+      if(id==='session-1')await new Promise(resolve=>release=resolve);
+    },
+    onBatch:fn=>batch=fn, onClosing(){},
   };
   w.serialAPI = new Proxy(impl,{get:(t,k)=>t[k]||(async()=>({}))});
   try {
     w.eval(bundle.outputFiles[0].text);
-    await until(() => radios().length === 3);
+    await until(() => radios().length === 4);
     assert.equal(selected(),'COM5');
     const lens = q('[data-control=sessions] canvas');
     q('[data-control=connect] button').click();
@@ -63,11 +68,59 @@ test('original GlassTabs dock switches ports without opening/closing; explicit c
     radios()[1].dispatchEvent(new w.KeyboardEvent('keydown',{key:'Home',bubbles:true,cancelable:true}));
     await until(() => selected() === 'COM5');
     assert.deepEqual(calls,[['open','session-0']]);
-    q('[data-kit-session-close]').click();
+    assert.equal(w.document.querySelectorAll('[data-kit-session-close]').length,4);
+    assert.equal(radios().some(r=>r.querySelector('button')),false,'close buttons are not inside radios');
+
+    // Open the middle port, then close it without changing COM5's active view.
+    radios()[1].click();
     await until(() => selected() === 'COM8');
+    q('[data-control=connect] button').click();
+    await until(() => /COM8 · 已连接/.test(radios()[1].getAttribute('aria-label')));
+    radios()[0].click();
+    await until(() => selected() === 'COM5');
+    const input=q('[data-el="input"]'), screen=q('[data-el="screen"]');
+    input.value='keep this draft'; input.setSelectionRange(4,4); screen.scrollTop=77;
+    batch({events:[{id:'session-0',type:'record',record:{seq:1,time:new Date(0).toISOString(),direction:'RX',dataBase64:btoa('keep log\n'),length:9}}],states:[]});
+    await until(() => q('[data-el="logs"] .su-log-row'));
+    screen.scrollTop=77;
+    const log=q('[data-el="logs"] .su-log-row');
+    close(1).click();
+    await until(() => release);
+    close(2).click(); // A second close while native remove is pending must not race.
+    assert.equal(radios().length,4);
+    release();
+    await until(() => radios().length===3);
+    assert.equal(selected(),'COM5');
+    assert.equal(input.value,'keep this draft');
+    assert.equal(input.selectionStart,4);
+    assert.equal(screen.scrollTop,77);
+    assert.equal(q('[data-el="logs"] .su-log-row'),log);
+    assert.deepEqual(calls,[['open','session-0'],['open','session-1'],['remove','session-1']]);
+
+    // Delete is local to the focused radio. A middle removal chooses its right neighbor.
+    radios()[1].click();
+    await until(() => selected() === 'COM9');
+    radios()[1].focus();
+    radios()[1].dispatchEvent(new w.KeyboardEvent('keydown',{key:'Delete',bubbles:true,cancelable:true}));
+    await until(() => selected() === 'COM11');
     assert.equal(radios().length,2);
     assert.equal(q('[data-control=sessions] canvas'),lens);
-    assert.deepEqual(calls,[['open','session-0'],['remove','session-0']]);
+    q('[data-control=connect] button').click();
+    await until(() => /COM11 · 已连接/.test(radios()[1].getAttribute('aria-label')));
+    batch({events:[],states:[{...status('session-3',{path:'COM11',baudRate:115200}),capture:true}]});
+    close(3).click();
+    assert.match(q('[data-el=dialog-title]').textContent,/COM11/);
+    assert.match(q('[data-el=dialog-body]').textContent,/已落盘的日志文件不会删除/);
+    q('[data-el=dialog-body] [data-action=close-dialog]').click();
+    assert.equal(radios().length,2);
+    assert.equal(calls.filter(([verb])=>verb==='remove').length,1);
+    close(3).click();
+    q('[data-confirm-close-session]').click();
+    await until(() => selected() === 'COM5'); // Last selected tab falls back left.
+    assert.equal(radios().length,1);
+    assert.equal(q('[data-kit-session-close]'),null);
+    assert(!radios()[0].hasAttribute('aria-keyshortcuts'));
+    assert.deepEqual(calls,[['open','session-0'],['open','session-1'],['remove','session-1'],['open','session-3'],['remove','session-3']]);
     assert.deepEqual(errors,[]);
   } finally {
     w.close();

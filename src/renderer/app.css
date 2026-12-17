@@ -146,7 +146,7 @@ html,body{background:#eef2fb;color:var(--tx1)}
 #sui2 .su-filt button{font:10.5px/18px var(--mono);height:18px;padding:0 5px;border-radius:999px;border:1px solid var(--pill-b);background:var(--field);color:var(--tx3);transition:background-color .18s ease,color .18s ease,border-color .18s ease}
 #sui2 .su-filt button[aria-pressed="true"]{color:var(--accent);background:var(--accentbg);border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
 #sui2 .su-search{display:flex;align-items:center;gap:4px;height:22px;width:220px;min-width:120px;flex:0 1 220px;padding:0 4px 0 7px;border-radius:999px;background:var(--pill);border:1px solid var(--pill-b);box-shadow:inset 0 1px 1px rgba(20,30,60,.04)}
-#sui2 .su-search:focus-within,#sui2 .su-search:has(input:not(:placeholder-shown)){border-color:color-mix(in srgb,var(--accent) 70%,transparent);box-shadow:0 0 0 3px var(--accentbg),inset 0 1px 1px rgba(20,30,60,.04)}
+#sui2 .su-search:has(input:focus){border-color:color-mix(in srgb,var(--accent) 70%,transparent);box-shadow:0 0 0 3px var(--accentbg),inset 0 1px 1px rgba(20,30,60,.04)}
 #sui2 .su-search svg{width:12px;height:12px;color:var(--tx3)}
 #sui2 .su-search input{flex:1;min-width:0;border:0;background:transparent;color:var(--tx1);font-family:var(--mono);font-size:12px;height:18px;padding:0;outline:none}
 #sui2 .su-search input::-webkit-search-cancel-button{display:none}
@@ -223,8 +223,8 @@ html,body{background:#eef2fb;color:var(--tx1)}
 #sui2 .su-opt{display:flex;align-items:center;gap:4px;flex:none}
 #sui2 .su-opt .su-mini{height:26px}
 #sui2 .su-period{display:flex;align-items:center;gap:4px;height:26px;padding:0 8px;border-radius:999px;background:var(--field);border:1px solid var(--pill-b);color:var(--tx2);font-size:11.5px;flex:none}
-#sui2 .su-period button{border:0;background:transparent;color:inherit;padding:0;height:auto;font:inherit}
-#sui2 .su-period button.on{color:var(--accent);font-weight:700}
+#sui2 .su-period > button{border:0;background:transparent;color:inherit;padding:0;height:auto;font:inherit}
+#sui2 .su-period > button.on{color:var(--accent);font-weight:700}
 #sui2 .su-period input{width:52px;border:0;background:transparent;color:var(--tx1);font-family:var(--mono);font-size:12px;height:20px;padding:0;outline:none}
 #sui2 .su-completion{position:absolute;left:12px;right:12px;bottom:58px;z-index:20;max-height:calc(100% - 120px);overflow:auto;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.97);border:1px solid var(--line2);box-shadow:0 10px 30px rgba(20,40,90,.22);color:#3b4658;font-size:12px;line-height:1.5;white-space:normal;text-shadow:none}
 #sui2.su-input-open .su-completion{bottom:102px}
@@ -277,7 +277,7 @@ html,body{background:#eef2fb;color:var(--tx1)}
 #sui2 .su-dialog{width:min(560px,100%);max-height:min(78vh,640px);overflow:auto;border-radius:14px;background:var(--logbg);color:var(--log);border:1px solid var(--line2);box-shadow:var(--g-shadow);text-shadow:none;padding:14px 16px 16px}
 #sui2 .su-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 #sui2 .su-dialog-heading h2{margin:0;font-size:15px;font-weight:650}
-#sui2 .su-dialog-heading button,#sui2 .su-dialog-actions button{height:28px;border-radius:999px;border:1px solid var(--line2);background:var(--pill);color:var(--tx1);padding:0 12px}
+#sui2 .su-dialog-heading button:not(:where(.su-kit *)),#sui2 .su-dialog-actions button:not(:where(.su-kit *)){height:28px;border-radius:999px;border:1px solid var(--line2);background:var(--pill);color:var(--tx1);padding:0 12px}
 #sui2 .su-dialog-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #sui2 .su-dialog-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--tx2)}
 #sui2 .su-dialog-grid .full{grid-column:1/-1}
@@ -418,7 +418,7 @@ html,body{background:#eef2fb;color:var(--tx1)}
 #sui2 .su-icon{width:32px;height:32px}
 #sui2 .su-icon-sm{width:26px;height:26px}
 #sui2 .su-icon:hover,#sui2 .su-prof:hover,#sui2 .su-command:hover,#sui2 .su-tab-wrap:hover{background:rgba(255,255,255,.62)}
-#sui2 .su-search:focus-within,#sui2 .su-rsearch:focus-within,#sui2 .su-inp:focus-within,#sui2 .su-fld:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accentbg),inset 0 1px 0 #fff}
+#sui2 .su-search:has(input:focus),#sui2 .su-rsearch:has(input:focus),#sui2 .su-inp:has(textarea:focus),#sui2 .su-fld:has(:is(input,select):focus-visible){border-color:var(--accent);box-shadow:0 0 0 3px var(--accentbg),inset 0 1px 0 #fff}
 #sui2 :is(button,input,select,textarea):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #sui2 .su-filt button[aria-pressed="true"]{background:var(--accentbg);color:var(--accent);border-color:rgba(10,108,255,.35)}
 /* primary = accent fill with glass highlight */
@@ -460,8 +460,8 @@ html,body{background:#eef2fb;color:var(--tx1)}
 #sui2 .su-filt button[data-dir=RX][aria-pressed=true]{background:#dbf7f1;color:#00664e;border-color:#57af957d}
 #sui2 .su-search,#sui2 .su-rsearch{background:#ffffffad;box-shadow:var(--well)}
 #sui2 :is(.su-inp,.su-search,.su-rsearch,.su-fld) :is(input,textarea,select):focus-visible{outline:none}
-#sui2 :is(.su-history,.su-tg,.su-mini,.su-period):focus-within{outline:2px solid var(--accent);outline-offset:2px}
-#sui2 :is(.su-mini,.su-period) :is(input,select):focus-visible{outline:none}
+#sui2 :is(.su-history,.su-tg,.su-mini,.su-period):has(:is(input,select):focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+#sui2 :is(.su-history,.su-tg,.su-mini,.su-period) :is(input,select):focus-visible{outline:none}
 #sui2 .su-period:has(.on){border-color:#1666da;background:#deeeff}
 #sui2 .su-inp::before{content:"";width:8px;height:8px;flex:none;
   border:solid #2868ce;border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:4px}
@@ -520,8 +520,8 @@ html,body{background:#eef2fb;color:var(--tx1)}
 #sui2 .su-dialog-heading h2{font-size:16px;font-weight:600}
 #sui2 .su-dialog input,#sui2 .su-dialog select,#sui2 .su-dialog textarea{border-radius:12px;border:1px solid var(--stroke);background:rgba(255,255,255,.78);padding:8px 10px}
 #sui2 .su-dialog input:focus,#sui2 .su-dialog select:focus,#sui2 .su-dialog textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accentbg)}
-#sui2 .su-dialog-heading button,#sui2 .su-dialog-actions button:not(.su-primary):not(.su-danger){height:32px;border-radius:999px;border:1px solid var(--stroke);background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.6));box-shadow:inset 0 1px 0 #fff}
-#sui2 .su-dialog-actions button{height:34px;padding:0 16px}
+#sui2 .su-dialog-heading button:not(:where(.su-kit *)),#sui2 .su-dialog-actions button:not(:where(.su-kit *)):not(.su-primary):not(.su-danger){height:32px;border-radius:999px;border:1px solid var(--stroke);background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.6));box-shadow:inset 0 1px 0 #fff}
+#sui2 .su-dialog-actions button:not(:where(.su-kit *)){height:34px;padding:0 16px}
 #sui2 .su-display-pop{border-radius:18px;top:34px;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.76))}
 
 /* GlassScrollBar */
@@ -598,7 +598,7 @@ html,body{background:#eef2fb;color:var(--tx1)}
 #sui2.su-rail-off .su-rcol{grid-template-rows:minmax(0,1fr)}
 #sui2.su-rail-off .su-stats{display:none}
 #sui2.su-rail-off .su-commands{border-radius:22px}
-#sui2.su-rail-off .su-commands>:not(.su-rh),#sui2.su-rail-off .su-rh>:not(.su-rh-title):not([data-action="toggle-rail"]){display:none!important}
+#sui2.su-rail-off .su-commands>:not(.su-rh),#sui2.su-rail-off .su-rh>:not(.su-rh-title):not([data-action="toggle-rail"]):not([data-primary-kit="toggle-rail"]){display:none!important}
 #sui2.su-rail-off .su-rh{height:auto;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;padding:8px 0;border:0;cursor:pointer}
 #sui2.su-rail-off .su-rh [data-action="toggle-rail"]{order:-1}
 #sui2.su-rail-off .su-rh-title{writing-mode:vertical-rl;letter-spacing:4px;font-size:12.5px;color:var(--tx2)}
@@ -746,7 +746,7 @@ html,body{background:#eef2fb;color:var(--tx1)}
 /* The port dock uses the same upstream GlassTabs as the mode selector. The
    close action stays outside the radio group so dragging/arrowing never closes
    a port. Leave the canvas unobstructed for the lens overshoot. */
-#sui2 .su-kit[data-control=sessions]{min-width:0;flex:0 1 auto;gap:6px}
+#sui2 .su-kit[data-control=sessions]{position:relative;min-width:0;flex:0 1 auto}
 #sui2 .su-kit[data-control=sessions]:empty{display:none}
 #sui2 .su-kit-session-track{min-width:0}
 #sui2 .su-kit-session-track [role=radio]{min-width:0}
@@ -754,10 +754,20 @@ html,body{background:#eef2fb;color:var(--tx1)}
 #sui2 .su-kit-device{display:flex;align-items:center;gap:5px;min-width:0}
 #sui2 .su-kit-device-name{overflow:hidden;text-overflow:ellipsis;max-width:100px}
 #sui2 .su-kit-device .su-status-dot.ok{box-shadow:none}
+#sui2 [data-kit-close-slot]{display:block;width:16px;flex:0 0 16px}
 #sui2 .su-kit-session-close{
-  display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:999px;
-  background:#ffffff7a;color:var(--tx2);cursor:pointer}
+  position:absolute;z-index:31;transform:translate(-50%,-50%);
+  display:grid;place-items:center;width:20px;height:20px;border-radius:50%;
+  background:transparent;color:var(--tx2);cursor:pointer;opacity:0;pointer-events:none}
+#sui2 .su-kit-session-close svg{width:13px;height:13px}
+#sui2 .su-kit-session-close:is(:hover,:focus),
+#sui2 [data-control=sessions]:has([role=radio]:is(:hover,:focus-visible) [data-kit-port-index="0"]) [data-kit-close-index="0"],
+#sui2 [data-control=sessions]:has([role=radio]:is(:hover,:focus-visible) [data-kit-port-index="1"]) [data-kit-close-index="1"],
+#sui2 [data-control=sessions]:has([role=radio]:is(:hover,:focus-visible) [data-kit-port-index="2"]) [data-kit-close-index="2"],
+#sui2 [data-control=sessions]:has([role=radio]:is(:hover,:focus-visible) [data-kit-port-index="3"]) [data-kit-close-index="3"]{opacity:1;pointer-events:auto}
 #sui2 .su-kit-session-close:hover{background:#ffe9ec;color:#a91f34}
+#sui2 .su-kit-session-close:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media(hover:none){#sui2 .su-kit-session-close{opacity:1;pointer-events:auto}}
 @media(max-width:1510px){
   #sui2.su-with-kit .su-header:has(.su-tab-wrap:nth-child(2)){grid-template-columns:auto minmax(0,max-content) auto 1fr auto auto}
 }
@@ -766,4 +776,66 @@ html,body{background:#eef2fb;color:var(--tx1)}
 }
 @media(max-width:1024px){
   #sui2.su-with-kit .su-inp{min-width:132px}
+}
+
+/* Secondary panels use the exact upstream GlassCard plus native app layout.
+   Scroll the form, not the pane/lens. Avoid sampling modal form values or the
+   interactive popover itself as backdrop. */
+#sui2 .su-glass-source{display:none!important}
+#sui2 .su-glass-panel{
+  isolation:isolate;background:transparent;box-shadow:none;border-color:transparent;
+  backdrop-filter:none}
+#sui2 .su-glass-decor{
+  position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit}
+#sui2 .su-glass-card{position:absolute;inset:0}
+#sui2 .su-dialog.su-glass-panel{display:flex;flex-direction:column;overflow:visible;padding:18px 20px 12px}
+#sui2 .su-dialog.su-glass-panel .su-dialog-heading{flex:none;margin-bottom:8px}
+#sui2 .su-dialog.su-glass-panel .su-dialog-body{
+  min-height:0;overflow:auto;padding:5px 8px 12px;margin:0 -8px}
+#sui2 .su-display-pop.su-glass-panel{background:transparent}
+#sui2 .su-more-pop.su-glass-panel{padding:8px;background:transparent}
+#sui2 .su-glass-field{min-width:0;max-width:100%}
+#sui2 .su-glass-kind{display:flex;margin-bottom:8px}
+#sui2 .su-glass-field[data-glass-select]{display:block;width:100%}
+#sui2 .su-glass-field[data-glass-select] [role=combobox]>span{
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#sui2 .su-glass-field[data-glass-select] [role=option]{
+  height:auto;min-height:40px;white-space:normal;overflow-wrap:anywhere}
+#sui2 .su-glass-field[data-glass-select] [data-slot=select-label]{color:var(--tx2);font-size:12px;font-weight:500}
+#sui2 .su-display-pop .su-glass-field[data-glass-select]{margin-bottom:1px}
+#sui2 .su-more-pop .su-glass-field > button{width:100%;justify-content:flex-start}
+/* Keep dimming out of the upstream snapshot's surface-tone calculation. */
+#sui2 .su-overlay:has(.su-glass-panel){background:transparent}
+#sui2 .su-overlay:has(.su-glass-panel)::before{
+  content:"";position:absolute;inset:0;background:#1a2d4938;pointer-events:none}
+/* Fixed chrome only: mode/selection is painted by upstream glass; pointer
+   focus adds no frame and keyboard focus uses one outline, not a second ring. */
+#sui2 .su-primary-source,#sui2:not(.su-kind-rtt) .su-kit-primary.su-rtt-only{display:none!important}
+#sui2 .su-kit button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;box-shadow:none}
+#sui2 .su-kit-primary-label{min-width:0;max-width:192px}
+#sui2 .su-kit-primary-label span{overflow:hidden;text-overflow:ellipsis}
+#sui2 .su-kit-primary :is([role=switch],[role=checkbox]) + label{color:var(--tx2)}
+#sui2 .su-kit-primary :is([role=switch],[role=checkbox]) + label > span{color:inherit;font-size:inherit}
+#sui2 .su-kit-primary > div:has(> :is([role=switch],[role=checkbox])){gap:5px;align-items:center}
+#sui2 .su-switches .su-kit-primary{font-size:11.5px}
+#sui2 .su-kit-primary[data-primary-kit=always-top]{padding:4px 8px}
+#sui2 .su-kit-primary[data-primary-kit=directions]{justify-self:end}
+#sui2 .su-kit-primary[data-primary-kit=directions] button[aria-pressed=true]{color:var(--accent)}
+#sui2 .su-kit-primary[data-primary-kit=directions] button[aria-pressed=false]{color:var(--tx3)}
+#sui2 .su-kit-primary[data-primary-kit=periodic] button{font-size:12px}
+#sui2.su-rail-off .su-kit-primary[data-primary-kit=toggle-rail]{order:-1}
+#sui2.su-rail-off .su-kit-primary[data-primary-kit=toggle-rail] svg{transform:rotate(180deg)}
+/* Switch/Checkbox don't render a native CSS knob when their WebGL2 runtime
+   is missing. Its resizeLayers always adds canvas width when a view starts.
+   Limit this accessible bridge to the uninitialized canvas, never the effect. */
+#sui2 .su-kit-primary :is([role=switch],[role=checkbox]):has(canvas:not([width])){background:#d5deed;border:1px solid #9aa9bf}
+#sui2 .su-kit-primary :is([role=switch],[role=checkbox])[aria-checked=true]:has(canvas:not([width])){background:var(--accent);border-color:transparent}
+#sui2 .su-kit-primary [role=switch]:has(canvas:not([width]))::after{
+  content:"";position:absolute;inset:2px auto 2px 2px;aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 1px 2px #263b6270
+}
+#sui2 .su-kit-primary [role=switch][aria-checked=true]:has(canvas:not([width]))::after{left:auto;right:2px}
+#sui2 .su-kit-primary [role=checkbox][aria-checked=true]:has(canvas:not([width]))::after{content:"✓";color:#fff}
+@media(max-width:1439px){
+  #sui2 .su-header .su-kit-primary-label{max-width:126px}
+  #sui2 .su-switches .su-kit-primary > div{gap:3px}
 }
