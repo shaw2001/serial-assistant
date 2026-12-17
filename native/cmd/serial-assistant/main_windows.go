@@ -29,7 +29,7 @@ import (
 )
 
 // version is injected at build time: -ldflags "-X main.version=1.2.3"
-var version = "0.5.2"
+var version = "0.5.3"
 
 const releaseRepo = "shaw2001/serial-assistant"
 
@@ -807,7 +807,7 @@ func main() {
 					initial, _ := json.Marshal(data)
 					w.Dispatch(func() {
 						smokeBlockedBefore.Store(w.BlockedNavigations())
-						w.Eval(`(async()=>{let rejected=false;try{await window.__enqueue({id:999999,method:'initialize',args:[],token:'invalid'})}catch{rejected=true}const meta=document.createElement('meta');meta.httpEquiv='refresh';meta.content='0;url=https://security-probe.invalid/';document.head.appendChild(meta);await window.serialAPI.ready({...` + string(initial) + `,securityProbe:true,unauthorizedRejected:rejected})})()`)
+						w.Eval(`(async()=>{` + smokeDropdownProbe + `let dropdowns;try{dropdowns=await checkDropdowns()}catch(error){dropdowns=String(error)}let rejected=false;try{await window.__enqueue({id:999999,method:'initialize',args:[],token:'invalid'})}catch{rejected=true}const meta=document.createElement('meta');meta.httpEquiv='refresh';meta.content='0;url=https://security-probe.invalid/';document.head.appendChild(meta);await window.serialAPI.ready({...` + string(initial) + `,securityProbe:true,unauthorizedRejected:rejected,dropdowns})})()`)
 					})
 					return nil, nil
 				}
@@ -823,6 +823,9 @@ func main() {
 					return failProbe("Windows smoke: WebView2 did not report a blocked navigation")
 				}
 				log.Printf("Windows smoke: verified blocked navigation count=%d", blocked)
+				if data["dropdowns"] != "passed" {
+					return failProbe(fmt.Sprintf("Windows smoke: dropdown regression: %v", data["dropdowns"]))
+				}
 				data["blockedNavigations"] = blocked
 				data["pageZoomDisabled"] = w.PageZoomDisabled()
 				data["readyMs"] = time.Since(started).Milliseconds()

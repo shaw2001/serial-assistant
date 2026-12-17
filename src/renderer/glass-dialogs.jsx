@@ -5,17 +5,11 @@ import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { GlassCard } from '@/components/liquid-glass/glass-card'
-import { GlassSelect } from '@/components/liquid-glass/glass-select'
+import { hasPopupLayer, RoutedGlassSelect, selectState } from './glass-selects.jsx'
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
 
 const trim = node => node.textContent.trim()
 const pressed = node => node.getAttribute('aria-pressed') === 'true'
-const change = (node, value) => {
-  if (node.disabled || value === null || node.value === value) return
-  node.value = value
-  node.dispatchEvent(new Event('change', {bubbles:true}))
-}
-
 export function installDialogGlass() {
   const shell = document.getElementById('sui2')
   const overlay = shell.querySelector('[data-el=overlay]')
@@ -105,16 +99,14 @@ export function installDialogGlass() {
         slots.push({record,data:['tabs',value],html:<GlassTabs size="sm" aria-label="连接类型" options={options} value={value}
           onValueChange={v=>buttons.find(b=>b.dataset.newKind===v)?.click()}/>})
       }
-      for (const node of panel.querySelectorAll('select')) {
+      for (const node of hasPopupLayer() ? panel.querySelectorAll('select') : []) {
         if (node.closest('.su-kit') || node.closest('[hidden]')) continue
         const record = slot(node,'select')
         if (!record) continue
         active.add(record.source)
         const label = [...record.source.childNodes].filter(n=>n !== node).map(trim).join(' ').trim()
-        const options = [...node.options].map(o=>({value:o.value,label:trim(o),disabled:o.disabled}))
-        slots.push({record,data:['select',node.value,node.disabled,label,options],html:<GlassSelect
-          label={label} options={options} value={node.selectedIndex < 0 ? null : node.value} disabled={node.disabled}
-          className="w-full min-w-0" onValueChange={v=>change(node,v)} />})
+        const state = selectState(node,label)
+        slots.push({record,data:['select',state],html:<RoutedGlassSelect node={node} state={state}/>})
       }
       for (const node of panel.querySelectorAll('button[data-action],button[data-confirm-close-session]')) {
         if (node.closest('.su-kit') || node.closest('[hidden]')) continue

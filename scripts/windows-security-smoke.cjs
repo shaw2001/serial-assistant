@@ -19,6 +19,7 @@ async function main(){
  const data=JSON.parse(fs.readFileSync(report,'utf8'));
  if(data.version!==version||!data.fontReady||!data.layoutOK||!data.unauthorizedRejected||!(data.blockedNavigations>=1))throw Error('Windows security, font or layout gate failed');
  if(data.pageZoomDisabled!==true)throw Error('WebView2 page zoom is still enabled or could not be verified');
+ if(data.dropdowns!=='passed')throw Error('WebView2 dropdown interaction gate failed');
  console.log('Windows security validation:',JSON.stringify(data));
 }
 main().then(()=>process.exit(0),e=>{console.error(e.message);process.exit(1)});
