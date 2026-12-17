@@ -2,6 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises');
 const {JSDOM}=require('jsdom'),{build}=require('esbuild');
 const {defaults}=require('../src/main/config.cjs');
+const waitForLog=require('./wait-for-log.cjs');
 const tick=(ms=300)=>new Promise(resolve=>setTimeout(resolve,ms));
 
 async function boot(api={}){
@@ -21,24 +22,29 @@ async function boot(api={}){
 }
 const rec=(seq,text)=>({seq,time:'2026-10-17T06:00:00.000Z',direction:'RX',dataBase64:Buffer.from(text).toString('base64'),length:Buffer.byteLength(text)});
 
-test('log pane renders the newest 5,000 lines and loads older ones (up to 50,000) on scroll',async()=>{
+test('Ctrl+A selects one bounded page; scrolling retrieves older rows without accumulating them',async()=>{
   const {w,el,errors,id,batch}=await boot();
   try{
     const lines=Array.from({length:7000},(_,i)=>'line '+(i+1)+'\n').join('');
-    batch({events:[{id,type:'record',record:rec(1,lines)}],states:[]});await tick(400);
+    batch({events:[{id,type:'record',record:rec(1,lines)}],states:[]});await waitForLog(el,7000);
     // Following the tail (自动滚动 on) keeps only the newest 400 rows in the DOM (60 fps pass).
     assert.equal(el('logs').querySelectorAll('.su-log-row').length,400,'tail window while following');
     assert.match(el('records').textContent,/^400 条显示 \/ 700\d 条缓存$/);
-    // Ctrl+A expands to the full page (newest 5,000) before selecting.
+    // Ctrl+A expands to the full page (newest 1,000) before selecting.
     w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:'a',ctrlKey:true,bubbles:true,cancelable:true}));await tick(50);
     const rendered=el('logs').querySelectorAll('.su-log-row').length;
-    assert.equal(rendered,5000,'newest 5,000 lines available for selection');
-    assert.match(el('records').textContent,/^5000 条显示 \/ 700\d 条缓存$/);
+    assert.equal(rendered,1000,'newest 1,000 lines available for selection');
+    assert.match(el('records').textContent,/^1000 条显示 \/ 700\d 条缓存$/);
     assert.match(el('logs').lastElementChild.textContent,/line 7000/);
     // Scroll to the top with auto-scroll off: older lines load.
+    w.getSelection().removeAllRanges();
     const auto=el('autoscroll');if(auto&&auto.checked){auto.click();await tick(50);}
     el('screen').scrollTop=0;el('screen').dispatchEvent(new w.Event('scroll'));await tick(50);
-    assert(el('logs').querySelectorAll('.su-log-row').length>5000,'scrolling back shows more lines');
+    assert.equal(el('logs').querySelectorAll('.su-log-row').length,1000);
+    assert.match(el('logs').firstElementChild.textContent,/line 5501/);
+    assert.equal(el('new-data').hidden,false);
+    el('new-data').click();
+    assert.match(el('logs').lastElementChild.textContent,/line 7000/);
     assert.deepEqual(errors,[]);
   }finally{w.close();}
 });

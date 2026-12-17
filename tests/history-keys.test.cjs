@@ -76,7 +76,7 @@ test('HEX and text entries come back with their own mode, encoding and ending; t
   }finally{w.close();}
 });
 
-test('multi-line drafts keep normal caret movement; Shift+Enter, Tab and periodic send are not hijacked',async()=>{
+test('multi-line drafts keep normal caret movement; Shift+Enter, Shift+Tab and periodic send are not hijacked',async()=>{
   const h=await setup(),{el,press,type,w,errors,writes}=h;
   try{
     await sendAll(h,['ps']);
@@ -98,8 +98,8 @@ test('multi-line drafts keep normal caret movement; Shift+Enter, Tab and periodi
     for(const m of [{shiftKey:true},{ctrlKey:true},{altKey:true}])assert.equal(press('ArrowUp',m).defaultPrevented,false);
     // Shift+Enter is still a native newline, not a send.
     const before=writes.length;assert.equal(press('Enter',{shiftKey:true}).defaultPrevented,false);await tick(100);assert.equal(writes.length,before);
-    // Tab is not intercepted and never writes to the port.
-    type('p');await tick(60);const n=writes.length;assert.equal(press('Tab').defaultPrevented,false);await tick(150);assert.equal(writes.length,n);
+    // Shift+Tab remains a way to leave the composer, even with matching suggestions.
+    type('p');await tick(60);const n=writes.length;assert.equal(press('Tab',{shiftKey:true}).defaultPrevented,false);await tick(150);assert.equal(writes.length,n);
     assert.deepEqual(errors,[]);
   }finally{w.close();}
 });

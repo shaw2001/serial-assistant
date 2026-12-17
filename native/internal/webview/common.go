@@ -26,6 +26,9 @@ const (
 type WebView interface {
 	BlockedNavigations() uint64
 
+	// PageZoomDisabled reports the WebView2 setting read back at startup.
+	PageZoomDisabled() bool
+
 	// BackgroundState is the put_DefaultBackgroundColor HRESULT and the
 	// colour read back as 0xAARRGGBB.
 	BackgroundState() (hr uint32, argb uint32)
@@ -80,6 +83,10 @@ type WebView interface {
 	// SetHtmlChecked is SetHtml but reports a rejected navigation, e.g. a page
 	// over the NavigateToString size cap, instead of leaving a blank window.
 	SetHtmlChecked(html string) error
+
+	// SetHtmlWithStartup runs packaged startup code only after the trusted HTML
+	// document loads. The script does not count towards the document URL limit.
+	SetHtmlWithStartup(html, startup string) error
 
 	// Init injects JavaScript code at the initialization of the new page. Every
 	// time the webview will open a the new page - this initialization code will

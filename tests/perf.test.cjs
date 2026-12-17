@@ -3,6 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {JSDOM}=require('jsdom'),{build}=require('esbuild');
 const {defaults}=require('../src/main/config.cjs');
+const waitForLog=require('./wait-for-log.cjs');
 const tick=(ms=300)=>new Promise(r=>setTimeout(r,ms));
 const css=fs.readFileSync('src/renderer/app.css','utf8').replace(/\/\*[\s\S]*?\*\//g,'');
 const rules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>({sel:m[1].trim(),body:m[2]}));
@@ -38,13 +39,13 @@ test('streaming appends rows without rebuilding existing row elements',async()=>
     el('port').value='COM5';el('port').dispatchEvent(new w.Event('change',{bubbles:true}));q('[data-action="connect"]').click();await tick();
     const id=q('[data-session]').dataset.session;let seq=0;
     const push=(from,n,tail='\n')=>batch({events:[{id,type:'record',record:{seq:++seq,time:'2026-10-27T07:00:00.000Z',direction:'RX',dataBase64:Buffer.from(Array.from({length:n},(_,i)=>'W/x line '+(from+i)).join('\n')+tail).toString('base64'),length:1}}],states:[]});
-    push(1,200);await tick();
+    push(1,200);await waitForLog(el,200);
     const rows=()=>[...el('logs').querySelectorAll('.su-log-row')];
     const before=rows();assert.equal(before.length,200);
-    push(201,50,'');await tick();          // last line still open
+    push(201,50,'');await waitForLog(el,250);          // last line still open
     let after=rows();assert.equal(after.length,250);
     for(let i=0;i<200;i++)assert.equal(after[i],before[i],'row '+i+' was rebuilt');
-    const openRow=after[249];push(250,1);await tick(); // the open line grows and closes
+    const openRow=after[249];push(250,1);await waitForLog(el,250,()=>el('logs').lastElementChild.textContent.includes('line 250W/x line 250')); // the open line grows and closes
     after=rows();assert.equal(after.length,250);assert.match(after[249].textContent,/line 250line 250|line 250/);
     for(let i=0;i<249;i++)assert.equal(after[i],i<200?before[i]:after[i]);
     assert(after[249]!==openRow||/line 250/.test(after[249].textContent));
@@ -70,8 +71,8 @@ test('following the tail renders a bounded window; scrolling to the top expands 
     const id=q('[data-session]').dataset.session;let seq=0;
     const push=n=>batch({events:[{id,type:'record',record:{seq:++seq,time:'2026-10-27T07:00:00.000Z',direction:'RX',dataBase64:Buffer.from(Array.from({length:n},(_,i)=>'l'+seq+'-'+i+'\n').join('')).toString('base64'),length:1}}],states:[]});
     for(let i=0;i<10;i++){push(300);await tick(120);}
+    await waitForLog(el,3000);
     assert.equal(el('logs').querySelectorAll('.su-log-row').length,400,'DOM stays bounded while streaming 3,000 lines');
-    await tick(1200); // let the throttled render settle (scroll events right after a programmatic tail scroll are ignored)
     el('screen').scrollTop=0;el('screen').dispatchEvent(new w.Event('scroll'));await tick(50);
     assert(el('logs').querySelectorAll('.su-log-row').length>400,'scrolling to the top loads the full page');
     assert.deepEqual(errors,[]);

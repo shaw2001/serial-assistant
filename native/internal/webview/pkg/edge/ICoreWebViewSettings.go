@@ -1,6 +1,7 @@
 package edge
 
 import (
+	"fmt"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -232,27 +233,25 @@ func (i *ICoreWebViewSettings) PutAreHostObjectsAllowed(allowed bool) error {
 }
 
 func (i *ICoreWebViewSettings) GetIsZoomControlEnabled() (bool, error) {
-	var err error
-	var enabled bool
-	_, _, err = i.vtbl.GetIsZoomControlEnabled.Call(
+	// COM writes a four-byte BOOL and reports errors via HRESULT, not GetLastError.
+	var enabled int32
+	hr, _, _ := i.vtbl.GetIsZoomControlEnabled.Call(
 		uintptr(unsafe.Pointer(i)),
 		uintptr(unsafe.Pointer(&enabled)),
 	)
-	if err != windows.ERROR_SUCCESS {
-		return false, err
+	if int32(hr) < 0 {
+		return false, fmt.Errorf("get_IsZoomControlEnabled HRESULT 0x%08x", uint32(hr))
 	}
-	return enabled, nil
+	return enabled != 0, nil
 }
 
 func (i *ICoreWebViewSettings) PutIsZoomControlEnabled(enabled bool) error {
-	var err error
-
-	_, _, err = i.vtbl.PutIsZoomControlEnabled.Call(
+	hr, _, _ := i.vtbl.PutIsZoomControlEnabled.Call(
 		uintptr(unsafe.Pointer(i)),
 		uintptr(boolToInt(enabled)),
 	)
-	if err != windows.ERROR_SUCCESS {
-		return err
+	if int32(hr) < 0 {
+		return fmt.Errorf("put_IsZoomControlEnabled HRESULT 0x%08x", uint32(hr))
 	}
 	return nil
 }

@@ -29,7 +29,7 @@ import (
 )
 
 // version is injected at build time: -ldflags "-X main.version=1.2.3"
-var version = "0.4.1"
+var version = "0.5.0"
 
 const releaseRepo = "shaw2001/serial-assistant"
 
@@ -315,6 +315,8 @@ func main() {
 	core.RTTDiag = diag.Printf
 	service := core.NewService(filepath.Join(dir, "logs"), core.OpenAny)
 	defer service.Shutdown()
+	stopMemoryLog := diag.watchMemory(service)
+	defer stopMemoryLog()
 	var quitting, closing atomic.Bool
 	var smokeDone atomic.Bool
 	var original uintptr
@@ -524,6 +526,9 @@ func main() {
 				return nil, e
 			}
 			diag.Printf("page: %s", text)
+			if smoke && text == "embedded renderer threw during startup" {
+				log.Print(text)
+			}
 			return nil, nil
 		case "licenses":
 			bytes, e := web.Assets.ReadFile("THIRD_PARTY_NOTICES.txt")
@@ -799,6 +804,7 @@ func main() {
 					return nil, errors.New("原生页面安全检查失败。")
 				}
 				data["blockedNavigations"] = w.BlockedNavigations()
+				data["pageZoomDisabled"] = w.PageZoomDisabled()
 				data["readyMs"] = time.Since(started).Milliseconds()
 				data["runtime"] = "Go + WebView2"
 				if data["version"] != version || data["fontReady"] != true || data["layoutOK"] != true {
@@ -878,9 +884,17 @@ func main() {
 		return
 	}
 	nonce := hex.EncodeToString(nonceData)
-	html, e := composeDocument(documentParts{HTML: htmlBytes, CSS: css, JS: js, Bridge: bridge, Font: font, Nonce: nonce, BridgeToken: bridgeToken})
+	html, e := composeDocument(documentParts{HTML: htmlBytes, CSS: css, Bridge: bridge, Font: font, Nonce: nonce, BridgeToken: bridgeToken})
 	if e != nil {
 		alert("界面资源无法加载：" + e.Error())
+		if smoke {
+			os.Exit(1)
+		}
+		return
+	}
+	startup, e := prepareEmbeddedStartupScript(nonce, js)
+	if e != nil {
+		alert("内嵌界面脚本无法加载：" + e.Error())
 		if smoke {
 			os.Exit(1)
 		}
@@ -890,7 +904,7 @@ func main() {
 		log.Print("setting HTML")
 	}
 	time.AfterFunc(startupShowTimeout, func() { showFirst("timeout-fallback") })
-	if e = w.SetHtmlChecked(html); e != nil {
+	if e = w.SetHtmlWithStartup(html, startup); e != nil {
 		alert("界面加载失败：" + e.Error())
 		if smoke {
 			os.Exit(1)

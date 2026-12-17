@@ -1,17 +1,23 @@
-name: Release v0.2.0 update test
+name: Windows release
 on:
+  pull_request:
+    branches: [main]
+    paths: [package.json, package-lock.json, 'docs/releases/**', .github/workflows/release.yml]
   push:
     branches: [main]
-    paths: [package.json, package-lock.json, 'native/**', 'src/renderer/**', 'scripts/**', .github/workflows/release.yml]
+    paths: [package.json]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: release-v0.2.0
-  cancel-in-progress: true
+  group: windows-release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   integration:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -23,15 +29,38 @@ jobs:
           cache: npm
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
-          go-version: '1.26.9'
+          go-version-file: native/go.mod
           cache-dependency-path: native/go.sum
+      - name: Verify version and release notes
+        id: version
+        env:
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: |
+          node <<'NODE'
+          const {execFileSync} = require('node:child_process');
+          const fs = require('node:fs');
+          const {version} = require('./package.json');
+          const lock = require('./package-lock.json');
+          if (!/^\d+\.\d+\.\d+$/.test(version) || lock.version !== version || lock.packages[''].version !== version)
+            throw Error('Invalid or inconsistent package version');
+          const before = process.env.BEFORE;
+          const previous = before && JSON.parse(execFileSync('git', ['show', before + ':package.json'])).version;
+          const changed = Boolean(previous && previous !== version);
+          if (changed) {
+            const next = version.split('.').map(Number), prev = previous.split('.').map(Number);
+            const first = next.findIndex((v,i) => v !== prev[i]);
+            if (first < 0 || next[first] < prev[first]) throw Error('Release version must increase');
+            if (!fs.readFileSync('docs/releases/v'+version+'.md','utf8').trim()) throw Error('Missing release notes');
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'version='+version+'\npublish='+changed+'\n');
+          NODE
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=low
       - run: npm test
       - run: npm run build
       - name: Go race and security regression tests
         working-directory: native
-        run: go test -race ./internal/core
+        run: go test -race ./internal/core ./cmd/serial-assistant
       - run: python3 scripts/native-pty.py
       - name: Windows source vulnerability gate
         run: |
@@ -57,13 +86,13 @@ jobs:
           cache: npm
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
-          go-version: '1.26.9'
+          go-version-file: native/go.mod
           cache-dependency-path: native/go.sum
       - run: npm ci --ignore-scripts
       - run: npm test
-      - run: go test ./internal/core
-        working-directory: native
       - run: npm run build:native
+      - run: go test ./internal/core ./cmd/serial-assistant
+        working-directory: native
       - name: Verify actual Windows startup and WebView security boundaries
         timeout-minutes: 2
         shell: pwsh
@@ -74,15 +103,25 @@ jobs:
           if ((Get-Item $exe).Length -gt 10MB) { throw 'EXE exceeds 10 MiB' }
           node scripts/windows-security-smoke.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Windows security smoke failed' }
+      - name: Package portable Windows ZIP
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $base = "release/SerialAssistant-$version-win-x64"
+          Compress-Archive -LiteralPath "$base.exe", "CHANGELOG.md", "THIRD_PARTY_NOTICES.md", "docs/快捷指令导入模板.csv", "docs/快捷指令导入模板.json" -DestinationPath "$base.zip"
       - run: npm run checksums
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: SerialAssistant-v0.2.0-Standalone-Windows-x64
-          path: release/*
+          name: SerialAssistant-Windows-x64
+          path: |
+            release/SerialAssistant-*-win-x64.exe
+            release/SerialAssistant-*-win-x64.zip
+            release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
   publish:
     needs: [integration, windows-build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.integration.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -92,37 +131,34 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: SerialAssistant-v0.2.0-Standalone-Windows-x64
+          name: SerialAssistant-Windows-x64
           path: release
-      - name: Verify artifact checksum and publish fixed release
+      - name: Verify Windows downloads
+        working-directory: release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_COMMIT: ${{ github.sha }}
+          VERSION: ${{ needs.integration.outputs.version }}
         run: |
-          cd release
-          sha256sum --check SHA256SUMS.txt
-          cd ..
-          if gh release view v0.2.0 >/dev/null 2>&1; then
-            mkdir verified-release
-            gh release download v0.2.0 --pattern SerialAssistant-0.2.0-win-x64.exe --dir verified-release
-            cmp release/SerialAssistant-0.2.0-win-x64.exe verified-release/SerialAssistant-0.2.0-win-x64.exe
-          else
-            gh release create v0.2.0 release/SerialAssistant-0.2.0-win-x64.exe release/SHA256SUMS.txt --target "$RELEASE_COMMIT" --title 'v0.2.0 · 升级流程测试' --notes-file docs/releases/v0.2.0.md --draft
-          fi
-          gh release edit v0.2.0 --draft=false --latest
-  retire-vulnerable-downloads:
-    needs: publish
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Remove explicitly retired releases, tags and matching build downloads
+          base="SerialAssistant-$VERSION-win-x64"
+          sha256sum --check --strict SHA256SUMS.txt
+          unzip -t "$base.zip"
+          unzip -p "$base.zip" "$base.exe" | cmp - "$base.exe"
+      - name: Publish new version without changing existing releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-        run: node scripts/retire-vulnerable-releases.cjs
+          VERSION: ${{ needs.integration.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          base="release/SerialAssistant-$VERSION-win-x64"
+          if [ "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]; then
+            echo "Not publishing a superseded build"; exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; nothing changed"; exit 0
+          fi
+          tags=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$tag" <<< "$tags"; then
+            echo "Refusing to reuse existing tag $tag"; exit 1
+          fi
+          gh release create "$tag" "$base.exe" "$base.zip" release/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "$tag · 串口助手" --notes-file "docs/releases/$tag.md"

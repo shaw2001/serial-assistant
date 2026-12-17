@@ -173,6 +173,29 @@ func (e *Chromium) NavigateToStringChecked(htmlContent string) error {
 	return nil
 }
 
+// NavigateWithStartup runs host-packaged code once, after the trusted page has
+// loaded successfully. The injected startup itself checks the document nonce
+// before appending the bundle as an ordinary CSP-controlled inline script.
+func (e *Chromium) NavigateWithStartup(html, startup string) error {
+	e.NavigationCompletedCallback = func(_ *ICoreWebView2, args *ICoreWebView2NavigationCompletedEventArgs) {
+		if !args.Succeeded() || !e.trustedDocument() {
+			securityTrace("embedded application: ignored unsuccessful or untrusted navigation")
+			return
+		}
+		e.NavigationCompletedCallback = nil
+		if err := e.evalChecked(startup); err != nil {
+			log.Printf("embedded application startup failed: %v", err)
+		} else {
+			securityTrace("embedded application script scheduled (%d bytes)", len(startup))
+		}
+	}
+	if err := e.NavigateToStringChecked(html); err != nil {
+		e.NavigationCompletedCallback = nil
+		return err
+	}
+	return nil
+}
+
 func (e *Chromium) Init(script string) {
 	_, _, _ = e.webview.vtbl.AddScriptToExecuteOnDocumentCreated.Call(
 		uintptr(unsafe.Pointer(e.webview)),
@@ -182,19 +205,27 @@ func (e *Chromium) Init(script string) {
 }
 
 func (e *Chromium) Eval(script string) {
+	_ = e.evalChecked(script)
+}
+
+func (e *Chromium) evalChecked(script string) error {
 	if !e.trustedDocument() {
-		return
+		return errors.New("script target is not the trusted document")
 	}
 	_script, err := windows.UTF16PtrFromString(script)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
-	_, _, _ = e.webview.vtbl.ExecuteScript.Call(
+	hr, _, _ := e.webview.vtbl.ExecuteScript.Call(
 		uintptr(unsafe.Pointer(e.webview)),
 		uintptr(unsafe.Pointer(_script)),
 		0,
 	)
+	if int32(hr) < 0 {
+		return fmt.Errorf("ExecuteScript HRESULT 0x%08x", uint32(hr))
+	}
+	return nil
 }
 
 func (e *Chromium) Show() error {
@@ -274,16 +305,12 @@ func (e *Chromium) CreateCoreWebView2ControllerCompleted(res uintptr, controller
 		uintptr(unsafe.Pointer(e.webResourceRequested)),
 		uintptr(unsafe.Pointer(&token)),
 	)
-	_, _, _ = e.webview.vtbl.AddNavigationCompleted.Call(
-		uintptr(unsafe.Pointer(e.webview)),
-		uintptr(unsafe.Pointer(e.navigationCompleted)),
-		uintptr(unsafe.Pointer(&token)),
-	)
 
 	for _, registration := range []struct {
 		proc    ComProc
 		handler uintptr
 	}{
+		{e.webview.vtbl.AddNavigationCompleted, uintptr(unsafe.Pointer(e.navigationCompleted))},
 		{e.webview.vtbl.AddNavigationStarting, uintptr(unsafe.Pointer(e.navigationStarting))},
 		{e.webview.vtbl.AddFrameNavigationStarting, uintptr(unsafe.Pointer(e.frameNavigationStarting))},
 		{e.webview.vtbl.AddNewWindowRequested, uintptr(unsafe.Pointer(e.newWindowRequested))},

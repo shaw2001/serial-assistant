@@ -90,7 +90,9 @@ type session struct {
 	options                                   Options
 	port                                      Port
 	generation                                uint64
-	records                                   []Record
+	records                                   []historyEntry
+	rxBudget                                  rxBudget
+	historyShared                             bool
 	cacheBytes                                int
 	history                                   []historyEntry
 	historyBytes                              int
@@ -98,7 +100,9 @@ type session struct {
 	rx, tx, seq, errors, trimmed, viewDropped uint64
 	started                                   time.Time
 	journal                                   *Journal
-	oldJournals                               []*Journal
+	archivedWritten, archivedDropped          uint64
+	archivedFiles                             []string
+	archivedError                             error
 	periodic                                  *periodic
 	capture                                   bool
 	// Driver-level receive health (Windows ClearCommError / SetupComm).
@@ -129,7 +133,25 @@ const (
 const (
 	rxReadSize    = 64 * 1024
 	rxQueueChunks = 4096
+	rxCharge      = 4096
+	rxQueueBytes  = 16 * 1024 * 1024
 )
+
+// One producer and one consumer per port generation. Keep the full slot
+// budget for tiny reads, but charge large chunks in 4 KiB units. A slow
+// processor applies backpressure rather than discarding incoming bytes.
+type rxBudget chan struct{}
+
+func (b rxBudget) reserve(n int) {
+	for ; n > 0; n -= rxCharge {
+		b <- struct{}{}
+	}
+}
+func (b rxBudget) release(n int) {
+	for ; n > 0; n -= rxCharge {
+		<-b
+	}
+}
 
 // The display cache (records) mirrors what the log pane can hold. The history
 // is separate: it keeps every record of the session, independent of the “落盘”
@@ -180,9 +202,9 @@ func (s *Service) get(id string) (*session, error) {
 	return x, nil
 }
 func (s *Service) emitLocked(e Event) {
-	n := 128
+	n := 256 + len(e.ID) + len(e.Text)
 	if e.Record != nil {
-		n += e.Record.Length
+		n += len(e.Record.DataBase64) + len(e.Record.Text)
 	}
 	if s.eventBytes+n > 4*1024*1024 || len(s.events) >= 20000 {
 		if x := s.sessions[e.ID]; x != nil && e.Record != nil {
@@ -204,20 +226,33 @@ func (s *Service) recordOwnedLocked(x *session, direction string, data []byte, b
 	now := time.Now()
 	_, zone := now.Zone()
 	r := Record{Type: "record", Seq: x.seq, Time: now.Format(time.RFC3339Nano), TimezoneOffset: zone / 60, MonotonicMs: time.Since(x.started).Milliseconds(), Direction: direction, Length: len(data), DataBase64: b64, Text: text}
-	x.records = append(x.records, r)
-	x.cacheBytes += len(data) + len(text) + 256
+	// Both caches refer to the same immutable payload. Only transient events
+	// and the individual record being exported need a base64 copy.
 	h := historyEntry{rec: r, data: data}
 	h.rec.DataBase64 = ""
+	x.records = append(x.records, h)
+	x.cacheBytes += len(data) + len(text) + 256
+	if len(x.history) == cap(x.history) { // append reallocates
+		x.historyShared = false
+	}
 	x.history = append(x.history, h)
 	x.historyBytes += historyCost(h.data, h.rec)
 	for len(x.history) > 1 && x.historyBytes > historyMaxBytes {
 		x.historyBytes -= historyCost(x.history[0].data, x.history[0].rec)
-		// No zeroing: exports hold O(1) snapshots of this backing array.
-		x.history = x.history[1:]
+		// Reslicing alone pins evicted payloads. Exports have an O(1)
+		// immutable snapshot, so detach its headers before the first trim.
+		if x.historyShared {
+			x.history = append([]historyEntry(nil), x.history[1:]...)
+			x.historyShared = false
+		} else {
+			x.history[0] = historyEntry{}
+			x.history = x.history[1:]
+		}
 		x.historyTrimmed++
 	}
 	for len(x.records) > cacheMaxRecords || x.cacheBytes > cacheMaxBytes {
-		a := x.records[0]
+		a := x.records[0].rec
+		x.records[0] = historyEntry{}
 		x.records = x.records[1:]
 		x.cacheBytes -= a.Length + len(a.Text) + 256
 		x.trimmed++
@@ -233,18 +268,28 @@ func (s *Service) recordOwnedLocked(x *session, direction string, data []byte, b
 	}
 	s.emitLocked(Event{Type: "record", ID: x.id, Record: &r})
 }
+
+// Keep only the metadata needed for export after a rotation. Repeated
+// empty exports must not retain an ever-growing list of closed journals.
+func (x *session) archiveLocked(j *Journal) {
+	written, dropped, err, files := j.Stats()
+	x.archivedWritten += written
+	x.archivedDropped += dropped
+	x.archivedFiles = append(x.archivedFiles, files...)
+	if x.archivedError == nil {
+		x.archivedError = err
+	}
+}
+
 func (s *Service) snapshotLocked(x *session) map[string]any {
-	recorded, dropped := uint64(0), uint64(0)
-	files := []string{}
-	for _, j := range append(append([]*Journal{}, x.oldJournals...), x.journal) {
-		if j == nil {
-			continue
-		}
-		n, d, e, f := j.Stats()
+	recorded, dropped := x.archivedWritten, x.archivedDropped
+	files := append([]string{}, x.archivedFiles...)
+	if x.journal != nil {
+		n, d, e, f := x.journal.Stats()
 		recorded += n
 		dropped += d
 		files = append(files, f...)
-		if e != nil && j == x.journal && x.capture {
+		if e != nil && x.capture {
 			x.capture = false
 			x.errors++
 			s.emitLocked(Event{Type: "warning", ID: x.id, Text: "会话记录失败：" + e.Error()})
@@ -265,6 +310,31 @@ func (s *Service) Snapshot(id string) (any, error) {
 	defer s.mu.Unlock()
 	return s.snapshotLocked(x), nil
 }
+
+// MemoryStats intentionally excludes payloads, device identities and paths.
+// Cache and history share raw data: their logical budgets must not be summed.
+type MemoryStats struct {
+	Connected, QueueCharge, EventBytes, CacheBytes, HistoryBytes int
+	ViewDropped, HistoryTrimmed                                  uint64
+}
+
+func (s *Service) MemoryStats() MemoryStats {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := MemoryStats{EventBytes: s.eventBytes}
+	for _, x := range s.sessions {
+		if x.status == "connected" {
+			m.Connected++
+		}
+		m.QueueCharge += len(x.rxBudget) * rxCharge
+		m.CacheBytes += x.cacheBytes
+		m.HistoryBytes += x.historyBytes
+		m.ViewDropped += x.viewDropped
+		m.HistoryTrimmed += x.historyTrimmed
+	}
+	return m
+}
+
 func (s *Service) Batch() any {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -291,7 +361,7 @@ func (s *Service) Open(id string, o Options) (any, error) {
 			s.mu.Unlock()
 			return nil, errors.New("最多支持 4 个串口会话。")
 		}
-		x = &session{id: id, status: "disconnected", started: time.Now(), records: []Record{}}
+		x = &session{id: id, status: "disconnected", started: time.Now()}
 		s.sessions[id] = x
 	}
 	s.mu.Unlock()
@@ -368,11 +438,14 @@ func (s *Service) Open(id string, o Options) (any, error) {
 		}
 		s.recordLocked(x, "SYS", nil, line)
 	}
+	budget := make(rxBudget, rxQueueBytes/rxCharge)
+	x.rxBudget = budget
 	result := s.snapshotLocked(x)
 	s.mu.Unlock()
-	go s.read(x, port, generation)
+	go s.read(x, port, generation, budget)
 	return result, nil
 }
+
 type rxChunk struct {
 	data    []byte
 	err     error
@@ -384,10 +457,10 @@ type rxChunk struct {
 // read only reads: every chunk is copied and queued for process, so the next
 // ReadFile is issued immediately and the driver queue is drained even while
 // the processor waits for the service lock (export, batch, other sessions).
-// The queue blocks only after rxQueueChunks pending chunks.
-func (s *Service) read(x *session, p Port, generation uint64) {
+// The queue blocks on the first exhausted budget (bytes or slots).
+func (s *Service) read(x *session, p Port, generation uint64, budget rxBudget) {
 	ch := make(chan rxChunk, rxQueueChunks)
-	go s.process(x, p, generation, ch)
+	go s.process(x, p, generation, ch, budget)
 	defer close(ch)
 	buf := make([]byte, rxReadSize)
 	cs, _ := p.(commStats)
@@ -397,6 +470,7 @@ func (s *Service) read(x *session, p Port, generation uint64) {
 		n, e := p.Read(buf)
 		c := rxChunk{err: e}
 		if n > 0 {
+			budget.reserve(n)
 			c.data = append([]byte(nil), buf[:n]...)
 		}
 		if cs != nil && e == nil {
@@ -420,8 +494,9 @@ func (s *Service) read(x *session, p Port, generation uint64) {
 	}
 }
 
-func (s *Service) process(x *session, p Port, generation uint64, ch <-chan rxChunk) {
+func (s *Service) process(x *session, p Port, generation uint64, ch <-chan rxChunk, budget rxBudget) {
 	for c := range ch {
+		budget.release(len(c.data))
 		b64 := ""
 		if len(c.data) > 0 {
 			b64 = base64.StdEncoding.EncodeToString(c.data)
@@ -538,7 +613,7 @@ func (s *Service) finishJournal(x *session) {
 	if j != nil {
 		j.Close()
 		s.mu.Lock()
-		x.oldJournals = append(x.oldJournals, j)
+		x.archiveLocked(j)
 		s.mu.Unlock()
 	}
 }
@@ -749,33 +824,43 @@ func (s *Service) Clear(id string) (any, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	x.records = []Record{}
+	x.records = nil
 	x.cacheBytes = 0
 	return map[string]any{"cutoff": x.seq}, nil
 }
 func (s *Service) Records(id, scope string, ids []uint64) ([]Record, []string, error) {
+	entries, files, err := s.cacheEntries(id, scope, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	records := make([]Record, len(entries))
+	for i, h := range entries {
+		records[i] = h.record()
+	}
+	return records, files, nil
+}
+
+func (s *Service) cacheEntries(id, scope string, ids []uint64) ([]historyEntry, []string, error) {
 	x, e := s.get(id)
 	if e != nil {
 		return nil, nil, e
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	records := append([]Record{}, x.records...)
-	files := []string{}
-	for _, j := range append(append([]*Journal{}, x.oldJournals...), x.journal) {
-		if j != nil {
-			_, _, _, f := j.Stats()
-			files = append(files, f...)
-		}
+	records := append([]historyEntry(nil), x.records...)
+	files := append([]string{}, x.archivedFiles...)
+	if x.journal != nil {
+		_, _, _, f := x.journal.Stats()
+		files = append(files, f...)
 	}
 	if scope == "visible" {
 		set := map[uint64]bool{}
 		for _, i := range ids {
 			set[i] = true
 		}
-		out := []Record{}
+		out := []historyEntry{}
 		for _, r := range records {
-			if set[r.Seq] {
+			if set[r.rec.Seq] {
 				out = append(out, r)
 			}
 		}

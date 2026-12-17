@@ -56,6 +56,8 @@ type webview struct {
 	m          sync.Mutex
 	bindings   map[string]interface{}
 	dispatchq  []func()
+
+	zoomDisabled bool
 }
 
 type WindowOptions struct {
@@ -133,8 +135,20 @@ func NewWithOptions(options WebViewOptions) WebView {
 		log.Fatal(err)
 	}
 
+	// Disable only WebView2 page zoom (Ctrl+wheel and zoom shortcuts).
+	// Leave scrolling, OS DPI, text-size controls and assistive gestures alone.
+	if err := settings.PutIsZoomControlEnabled(false); err != nil {
+		log.Printf("disable page zoom: %v", err)
+	} else if enabled, err := settings.GetIsZoomControlEnabled(); err != nil {
+		log.Printf("read page zoom setting: %v", err)
+	} else {
+		w.zoomDisabled = !enabled
+	}
+
 	return w
 }
+
+func (w *webview) PageZoomDisabled() bool { return w.zoomDisabled }
 
 type rpcMessage struct {
 	ID     int               `json:"id"`
@@ -154,15 +168,15 @@ func (w *webview) msgcb(msg string) {
 	id := strconv.Itoa(d.ID)
 	if res, err := w.callbinding(d); err != nil {
 		w.Dispatch(func() {
-			w.Eval("window._rpc[" + id + "].reject(" + jsString(err.Error()) + "); window._rpc[" + id + "] = undefined")
+			w.Eval("window._rpc[" + id + "].reject(" + jsString(err.Error()) + "); delete window._rpc[" + id + "]")
 		})
 	} else if b, err := json.Marshal(res); err != nil {
 		w.Dispatch(func() {
-			w.Eval("window._rpc[" + id + "].reject(" + jsString(err.Error()) + "); window._rpc[" + id + "] = undefined")
+			w.Eval("window._rpc[" + id + "].reject(" + jsString(err.Error()) + "); delete window._rpc[" + id + "]")
 		})
 	} else {
 		w.Dispatch(func() {
-			w.Eval("window._rpc[" + id + "].resolve(" + string(b) + "); window._rpc[" + id + "] = undefined")
+			w.Eval("window._rpc[" + id + "].resolve(" + string(b) + "); delete window._rpc[" + id + "]")
 		})
 	}
 }
@@ -408,6 +422,10 @@ func (w *webview) SetHtmlChecked(html string) error {
 	return w.browser.(*edge.Chromium).NavigateToStringChecked(html)
 }
 
+func (w *webview) SetHtmlWithStartup(html, startup string) error {
+	return w.browser.(*edge.Chromium).NavigateWithStartup(html, startup)
+}
+
 func (w *webview) SetTitle(title string) {
 	_title, err := windows.UTF16FromString(title)
 	if err != nil {
@@ -483,11 +501,16 @@ func (w *webview) Bind(name string, f interface{}) error {
 			  reject: reject,
 			};
 		  });
-		  window.external.invoke(JSON.stringify({
-			id: seq,
-			method: name,
-			params: Array.prototype.slice.call(arguments),
-		  }));
+		  try {
+			window.external.invoke(JSON.stringify({
+			  id: seq,
+			  method: name,
+			  params: Array.prototype.slice.call(arguments),
+			}));
+		  } catch (err) {
+			RPC[seq].reject(err);
+			delete RPC[seq];
+		  }
 		  return promise;
 		}
 	})()`)

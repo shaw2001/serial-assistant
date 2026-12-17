@@ -18,6 +18,7 @@ async function main(){
  if(code!==0||!fs.existsSync(report))throw Error(`Windows security smoke failed: exit=${code}`);
  const data=JSON.parse(fs.readFileSync(report,'utf8'));
  if(data.version!==version||!data.fontReady||!data.layoutOK||!data.unauthorizedRejected||!(data.blockedNavigations>=1))throw Error('Windows security, font or layout gate failed');
+ if(data.pageZoomDisabled!==true)throw Error('WebView2 page zoom is still enabled or could not be verified');
  console.log('Windows security validation:',JSON.stringify(data));
 }
 main().then(()=>process.exit(0),e=>{console.error(e.message);process.exit(1)});

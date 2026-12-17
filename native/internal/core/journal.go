@@ -53,6 +53,25 @@ func (j *Journal) Append(r Record) bool {
 		return false
 	}
 }
+
+// Export can rotate a journal more than once within one Windows clock tick.
+// Keep the usual name unless it exists; never truncate another segment.
+const journalNameAttempts = 64
+
+func createJournalPart(dir, id string, part int, now time.Time) (*os.File, error) {
+	prefix := fmt.Sprintf("%s-%s-%03d", now.Format("20060102-150405.000000000"), id, part)
+	for i := 0; ; i++ {
+		name := prefix
+		if i > 0 {
+			name += fmt.Sprintf("-%02d", i)
+		}
+		f, err := os.OpenFile(filepath.Join(dir, name+".jsonl"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if !os.IsExist(err) || i+1 >= journalNameAttempts {
+			return f, err
+		}
+	}
+}
+
 func (j *Journal) run() {
 	defer close(j.done)
 	defer releaseJournalQuota(j.directory)
@@ -93,9 +112,8 @@ func (j *Journal) run() {
 			if f == nil || total+len(data) > 100*1024*1024 {
 				closeFile()
 				part++
-				name := filepath.Join(j.directory, fmt.Sprintf("%s-%s-%03d.jsonl", time.Now().Format("20060102-150405.000000000"), j.id, part))
 				var e error
-				f, e = os.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+				f, e = createJournalPart(j.directory, j.id, part, time.Now())
 				if e != nil {
 					j.fail(e)
 					continue
@@ -103,7 +121,7 @@ func (j *Journal) run() {
 				w = bufio.NewWriterSize(f, 65536)
 				total = 0
 				j.mu.Lock()
-				j.files = append(j.files, name)
+				j.files = append(j.files, f.Name())
 				j.mu.Unlock()
 			}
 			if e := writeJournalBytes(j.directory, data, w.Write); e != nil {
@@ -136,6 +154,10 @@ func (j *Journal) Close() {
 	}
 	j.mu.Unlock()
 	<-j.done
+	// Closed journals stay accessible for export, but not their channel buffers.
+	j.mu.Lock()
+	j.queue = nil
+	j.mu.Unlock()
 }
 func (j *Journal) Stats() (uint64, uint64, error, []string) {
 	j.mu.Lock()

@@ -15,8 +15,11 @@ async function main(){
   if(crypto.createHash('sha256').update(data).digest('hex')!==FONT_HASH)throw new Error('OPPO Sans checksum differs; review the upstream font before updating the pinned hash.');
   await fs.writeFile(font,data);await fs.mkdir(path.join(root,'dist'),{recursive:true});
   for(const file of await fs.readdir(path.join(root,'src/main')))if(file.endsWith('.cjs'))new vm.Script(await fs.readFile(path.join(root,'src/main',file),'utf8'),{filename:file});
-  await build({entryPoints:[path.join(root,'src/renderer/app.mjs')],outfile:path.join(root,'dist/app.js'),bundle:true,platform:'browser',target:'chrome130',minify:true,legalComments:'none'});
-  await Promise.all(['index.html','app.css'].map(file=>fs.copyFile(path.join(root,'src/renderer',file),path.join(root,'dist',file))));
+  const {metafile}=await build({absWorkingDir:root,entryPoints:[path.join(root,'src/renderer/browser.jsx')],alias:{'@':path.join(root,'src/renderer')},jsx:'automatic',metafile:true,outfile:path.join(root,'dist/app.js'),bundle:true,platform:'browser',target:'chrome130',minify:true,legalComments:'none'});
+  const renderer=path.join(root,'src/renderer');
+  const kit=await require('./glass-css.cjs')(root,metafile.inputs);
+  await fs.copyFile(path.join(renderer,'index.html'),path.join(root,'dist/index.html'));
+  await fs.writeFile(path.join(root,'dist/app.css'),await fs.readFile(path.join(renderer,'app.css'),'utf8')+'\n'+kit);
   await fs.copyFile(font,path.join(root,'dist/OPPOSans-Regular.woff2'));
   console.log('Built v'+require('../package.json').version+'; original OPPO Sans verified; all runtime assets are local.');
 }
