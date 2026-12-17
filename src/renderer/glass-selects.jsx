@@ -60,7 +60,7 @@ export function installMainSelects() {
     source.before(host)
     return {key,label,node,source,host,meta}
   })
-  let last='',scheduled=false
+  let last=[],scheduled=false
   // State snapshots can change every receive batch. Read dynamic option text
   // only when the original app actually replaces/edits that option list.
   const choices=new Map()
@@ -75,6 +75,7 @@ export function installMainSelects() {
   const root=createRoot(document.createElement('div'), {onUncaughtError(error){
     observer.disconnect()
     shell.removeEventListener('change',schedule)
+    shell.removeEventListener('serial-chrome-state',schedule)
     for (const {source,host} of entries) {
       source.classList.remove('su-glass-source')
       host.remove()
@@ -103,9 +104,12 @@ export function installMainSelects() {
       if(meta)state.detail=meta.title || meta.textContent
       return state
     })
-    const sig=JSON.stringify(states)
-    if(sig===last)return
-    last=sig
+    if(states.every(({value,disabled,options,detail},i)=>{
+      const previous=last[i]
+      return previous?.value===value && previous?.disabled===disabled &&
+        previous?.options===options && previous?.detail===detail
+    }))return
+    last=states
     root.render(<>{entries.map((entry,i)=>createPortal(<Field entry={entry} state={states[i]}/>,entry.host,entry.key))}</>)
   }
   function schedule(){
@@ -116,5 +120,6 @@ export function installMainSelects() {
     if(meta)observer.observe(meta,{childList:true,attributes:true,attributeFilter:['title']})
   }
   shell.addEventListener('change',schedule)
+  shell.addEventListener('serial-chrome-state',schedule)
   render()
 }

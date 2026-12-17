@@ -78,7 +78,7 @@ async function checkDropdowns() {
     throw new Error('Data bits menu overflows WebView');
   }
   const body = get('[data-el=dialog-body]');
-  if (body.scrollWidth > body.clientWidth + 1) throw new Error('Dialog has horizontal overflow');
+  if (body.scrollWidth > body.clientWidth + 1) throw new Error('Dialog horizontal overflow: ' + body.scrollWidth + '/' + body.clientWidth + ' viewport=' + innerWidth + 'x' + innerHeight + ' DPR=' + devicePixelRatio);
   const alternate = [...menu.querySelectorAll('[role=option]')].find(option => option.textContent.trim() !== data.value);
   alternate.click();
   await waitFor(() => !openMenu() && data.value === alternate.textContent.trim(), 'Dialog choice did not update the form');
