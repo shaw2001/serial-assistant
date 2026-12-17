@@ -57,21 +57,78 @@ test('normal sends clear submitted drafts, retain failed drafts and never erase 
   }finally{h.close();}
 });
 
-test('补全功能已移除: Tab 不写串口、不弹补全框；help+CRLF 恰好 6 B；发送成功不弹提示',async()=>{
+test('发送框本地历史补全: Tab 不写串口；help+CRLF 恰好 6 B；发送成功不弹提示',async()=>{
   const h=await setup(),{el,q,press,change,writes}=h;
   try{
-    assert.equal(q('[data-el="completion"]'),null);assert.equal(q('[data-el="device-complete"]'),null);
-    assert(!/补全/.test(el('input').placeholder));
+    assert.match(el('input').placeholder,/Tab.*补全/);
     change(el('input'),'help','input');press('Enter');await tick();
     assert.deepEqual(writes.at(-1).bytes,[...Buffer.from('help\r\n')]);
     assert(el('notice').hidden||!/已提交驱动/.test(el('notice').textContent));
     const n=writes.length;change(el('input'),'he','input');
-    assert.equal(press('Tab').defaultPrevented,false,'Tab keeps default focus behaviour');await tick();
-    assert.equal(writes.length,n,'Tab writes nothing');assert.equal(el('input').value,'he');
-    press('Enter');await tick();assert.deepEqual(writes.at(-1).bytes,[...Buffer.from('he\r\n')]);
+    assert.equal(press('Tab').defaultPrevented,true,'Tab completes local history');await tick();
+    assert.equal(writes.length,n,'Tab writes nothing');assert.equal(el('input').value,'help');
+    press('Enter');await tick();assert.deepEqual(writes.at(-1).bytes,[...Buffer.from('help\r\n')]);
     // Rarely used controls live in the “更多” menu; Escape closes it.
     assert(el('more-pop').hidden);q('[data-action="more"]').click();assert(!el('more-pop').hidden);
     assert(el('more-pop').querySelector('[data-action="manual-port"]')&&el('more-pop').querySelector('[data-el="always-top"]')&&el('more-pop').querySelector('[data-action="help"]'));
     press('Escape');assert(el('more-pop').hidden);
+  }finally{h.close();}
+});
+
+test('Tab: common prefix, repeated candidates, cursor, undo, IME and focus without wire writes',async()=>{
+  const h=await setup(),{w,el,press,change,writes}=h;
+  try{
+    const x=el('input'),type=value=>change(x,value,'input');
+    type('AT+');
+    assert(press('Tab').defaultPrevented);
+    assert.equal(x.value,'AT+C');
+    assert.match(el('notice').textContent,/AT\+CSQ.*AT\+CREG\?.*AT\+CCID/);
+    for(const candidate of ['AT+CSQ','AT+CREG?','AT+CCID','AT+CSQ']){
+      press('Tab');assert.equal(x.value,candidate);assert.equal(x.selectionStart,candidate.length);
+    }
+    assert.equal(w.document.activeElement,x);
+    assert(press('Escape').defaultPrevented);assert.equal(x.value,'AT+');
+    type('  li --verbose');x.setSelectionRange(4,4);press('Tab');
+    assert.equal(x.value,'  list_timer --verbose');assert.equal(x.selectionStart,12);
+    press('Escape');assert.equal(x.value,'  li --verbose');assert.equal(x.selectionStart,4);
+    type('li');x.setSelectionRange(0,2);assert(!press('Tab').defaultPrevented);
+    x.setSelectionRange(2,2);
+    for(const opts of [{shiftKey:true},{ctrlKey:true},{altKey:true},{metaKey:true},{keyCode:229},{isComposing:true}]){
+      assert(!press('Tab',opts).defaultPrevented);
+    }
+    x.dispatchEvent(new w.CompositionEvent('compositionstart',{bubbles:true}));
+    assert(!press('Tab').defaultPrevented);
+    x.dispatchEvent(new w.CompositionEvent('compositionend',{bubbles:true}));
+    assert.equal(x.value,'li');
+    for(const v of ['','zzz','li\nx']){type(v);assert(!press('Tab').defaultPrevented);assert.equal(x.value,v);}
+    type('li');change(el('send-mode'),'hex');assert(!press('Tab').defaultPrevented);
+    assert.deepEqual(writes,[]);assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+});
+
+test('multiterm search: only complete rows marked, counts, filter and keyboard navigation agree',async()=>{
+  const h=await setup(),{w,q,el,batch,change,press}=h;
+  try{
+    const id=q('[data-session]').dataset.session;
+    const message='UART <timeout>\nUART passed\nread failed\ntimeout only\ntimeout another uart\n';
+    const record={seq:1,time:new Date().toISOString(),direction:'RX',length:Buffer.byteLength(message),dataBase64:Buffer.from(message).toString('base64')};
+    batch({events:[{type:'record',id,record}],states:[]});
+    const search=el('search'),logs=el('logs');
+    change(search,'uart timeout | "read failed"','input');
+    assert.equal(el('search-count').textContent,'0/3');
+    assert.deepEqual([...logs.querySelectorAll('mark')].map(x=>x.textContent),['UART','timeout','read failed','timeout','uart']);
+    assert.match(logs.textContent,/<timeout>/);assert.equal(logs.querySelector('timeout'),null);
+    assert(press('Enter',{},search).defaultPrevented);
+    assert.match(q('.su-current-hit').textContent,/UART <timeout>/);
+    assert.equal(el('search-count').textContent,'1/3');
+    press('Enter',{shiftKey:true},search);
+    assert.match(q('.su-current-hit').textContent,/another uart/);
+    assert.equal(el('search-count').textContent,'3/3');
+    el('only-matches').click();
+    assert.equal(logs.querySelectorAll('.su-log-row').length,3);
+    assert.doesNotMatch(logs.textContent,/passed|timeout only/);
+    change(search,'','input');
+    assert.match(logs.textContent,/passed/);assert.equal(logs.querySelector('mark'),null);
+    assert.deepEqual(h.errors,[]);
   }finally{h.close();}
 });

@@ -168,15 +168,15 @@ func (w *webview) msgcb(msg string) {
 	id := strconv.Itoa(d.ID)
 	if res, err := w.callbinding(d); err != nil {
 		w.Dispatch(func() {
-			w.Eval("window._rpc[" + id + "].reject(" + jsString(err.Error()) + "); window._rpc[" + id + "] = undefined")
+			w.Eval("window._rpc[" + id + "].reject(" + jsString(err.Error()) + "); delete window._rpc[" + id + "]")
 		})
 	} else if b, err := json.Marshal(res); err != nil {
 		w.Dispatch(func() {
-			w.Eval("window._rpc[" + id + "].reject(" + jsString(err.Error()) + "); window._rpc[" + id + "] = undefined")
+			w.Eval("window._rpc[" + id + "].reject(" + jsString(err.Error()) + "); delete window._rpc[" + id + "]")
 		})
 	} else {
 		w.Dispatch(func() {
-			w.Eval("window._rpc[" + id + "].resolve(" + string(b) + "); window._rpc[" + id + "] = undefined")
+			w.Eval("window._rpc[" + id + "].resolve(" + string(b) + "); delete window._rpc[" + id + "]")
 		})
 	}
 }
@@ -422,6 +422,10 @@ func (w *webview) SetHtmlChecked(html string) error {
 	return w.browser.(*edge.Chromium).NavigateToStringChecked(html)
 }
 
+func (w *webview) SetHtmlWithStartup(html, startup string) error {
+	return w.browser.(*edge.Chromium).NavigateWithStartup(html, startup)
+}
+
 func (w *webview) SetTitle(title string) {
 	_title, err := windows.UTF16FromString(title)
 	if err != nil {
@@ -497,11 +501,16 @@ func (w *webview) Bind(name string, f interface{}) error {
 			  reject: reject,
 			};
 		  });
-		  window.external.invoke(JSON.stringify({
-			id: seq,
-			method: name,
-			params: Array.prototype.slice.call(arguments),
-		  }));
+		  try {
+			window.external.invoke(JSON.stringify({
+			  id: seq,
+			  method: name,
+			  params: Array.prototype.slice.call(arguments),
+			}));
+		  } catch (err) {
+			RPC[seq].reject(err);
+			delete RPC[seq];
+		  }
 		  return promise;
 		}
 	})()`)

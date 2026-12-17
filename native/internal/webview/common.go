@@ -84,6 +84,10 @@ type WebView interface {
 	// over the NavigateToString size cap, instead of leaving a blank window.
 	SetHtmlChecked(html string) error
 
+	// SetHtmlWithStartup runs packaged startup code only after the trusted HTML
+	// document loads. The script does not count towards the document URL limit.
+	SetHtmlWithStartup(html, startup string) error
+
 	// Init injects JavaScript code at the initialization of the new page. Every
 	// time the webview will open a the new page - this initialization code will
 	// be executed. It is guaranteed that code is executed before window.onload.

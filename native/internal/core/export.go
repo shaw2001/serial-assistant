@@ -37,7 +37,7 @@ func (s *Service) Export(file string, o ExportOptions) (int, error) {
 	if !oneOf(o.Scope, "all", "cache", "visible") || !oneOf(o.Format, "txt", "json", "jsonl") || !oneOf(o.Encoding, "utf-8", "gbk", "ascii") || len(o.IDs) > 10000 {
 		return 0, errors.New("日志导出参数无效。")
 	}
-	var records []Record
+	var records []historyEntry
 	var history []historyEntry
 	var files []string
 	var historyTrimmed uint64
@@ -45,7 +45,7 @@ func (s *Service) Export(file string, o ExportOptions) (int, error) {
 	if o.Scope == "all" {
 		history, files, historyTrimmed, e = s.snapshotAll(o.ID)
 	} else {
-		records, files, e = s.Records(o.ID, o.Scope, o.IDs)
+		records, files, e = s.cacheEntries(o.ID, o.Scope, o.IDs)
 	}
 	if e != nil {
 		return 0, e
@@ -164,8 +164,8 @@ func (s *Service) Export(file string, o ExportOptions) (int, error) {
 			return 0, e
 		}
 	} else {
-		for _, r := range records {
-			if e = writeRecord(r); e != nil {
+		for _, h := range records {
+			if e = writeRecord(h.record()); e != nil {
 				return 0, e
 			}
 		}
@@ -193,7 +193,7 @@ func (s *Service) Export(file string, o ExportOptions) (int, error) {
 // snapshotAll freezes the 落盘 journal segments at the export boundary while
 // holding the session operation lock, and takes the full history at the same
 // point. A new segment resumes capture before the long export writes begin.
-// The history slice is copied; its entries are immutable.
+// The returned slice shares immutable entries until trim or reallocation.
 func (s *Service) snapshotAll(id string) ([]historyEntry, []string, uint64, error) {
 	x, e := s.get(id)
 	if e != nil {
@@ -217,23 +217,19 @@ func (s *Service) snapshotAll(id string) ([]historyEntry, []string, uint64, erro
 	if old != nil {
 		old.Close()
 		s.mu.Lock()
-		x.oldJournals = append(x.oldJournals, old)
+		x.archiveLocked(old)
 		s.mu.Unlock()
 	}
 	s.mu.Lock()
-	// O(1): history entries are immutable once appended and the backing
-	// array is never zeroed, so a capped slice is a stable snapshot.
+	// O(1) snapshot: the next trim will detach from this backing array.
+	x.historyShared = true
 	history := x.history[:len(x.history):len(x.history)]
 	trimmed := x.historyTrimmed
-	files := []string{}
-	for _, j := range x.oldJournals {
-		_, _, err, f := j.Stats()
-		if err != nil {
-			s.mu.Unlock()
-			return nil, nil, 0, err
-		}
-		files = append(files, f...)
+	if err := x.archivedError; err != nil {
+		s.mu.Unlock()
+		return nil, nil, 0, err
 	}
+	files := append([]string{}, x.archivedFiles...)
 	s.mu.Unlock()
 	return history, files, trimmed, nil
 }
@@ -242,7 +238,7 @@ func (s *Service) snapshotAll(id string) ([]historyEntry, []string, uint64, erro
 // save dialog is not shown for an empty session.
 func (s *Service) HasExportable(id, scope string, ids []uint64) (bool, error) {
 	if scope != "all" {
-		records, _, e := s.Records(id, scope, ids)
+		records, _, e := s.cacheEntries(id, scope, ids)
 		return len(records) > 0, e
 	}
 	x, e := s.get(id)
@@ -251,15 +247,12 @@ func (s *Service) HasExportable(id, scope string, ids []uint64) (bool, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(x.history) > 0 {
+	if len(x.history) > 0 || x.archivedWritten > 0 {
 		return true, nil
 	}
-	for _, j := range append(append([]*Journal{}, x.oldJournals...), x.journal) {
-		if j != nil {
-			if n, _, _, _ := j.Stats(); n > 0 {
-				return true, nil
-			}
-		}
+	if x.journal != nil {
+		n, _, _, _ := x.journal.Stats()
+		return n > 0, nil
 	}
 	return false, nil
 }

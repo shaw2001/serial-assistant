@@ -108,7 +108,7 @@ jobs:
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $base = "release/SerialAssistant-$version-win-x64"
-          Compress-Archive -LiteralPath "$base.exe", "CHANGELOG.md", "docs/快捷指令导入模板.csv", "docs/快捷指令导入模板.json" -DestinationPath "$base.zip"
+          Compress-Archive -LiteralPath "$base.exe", "CHANGELOG.md", "THIRD_PARTY_NOTICES.md", "docs/快捷指令导入模板.csv", "docs/快捷指令导入模板.json" -DestinationPath "$base.zip"
       - run: npm run checksums
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
