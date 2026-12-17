@@ -91,7 +91,7 @@ test('Tab: common prefix, repeated candidates, cursor, undo, IME and focus witho
     type('  li --verbose');x.setSelectionRange(4,4);press('Tab');
     assert.equal(x.value,'  list_timer --verbose');assert.equal(x.selectionStart,12);
     press('Escape');assert.equal(x.value,'  li --verbose');assert.equal(x.selectionStart,4);
-    type('li');x.setSelectionRange(0,2);assert(!press('Tab').defaultPrevented);
+    type('li');x.setSelectionRange(0,2);assert(press('Tab').defaultPrevented);
     x.setSelectionRange(2,2);
     for(const opts of [{shiftKey:true},{ctrlKey:true},{altKey:true},{metaKey:true},{keyCode:229},{isComposing:true}]){
       assert(!press('Tab',opts).defaultPrevented);
@@ -100,8 +100,8 @@ test('Tab: common prefix, repeated candidates, cursor, undo, IME and focus witho
     assert(!press('Tab').defaultPrevented);
     x.dispatchEvent(new w.CompositionEvent('compositionend',{bubbles:true}));
     assert.equal(x.value,'li');
-    for(const v of ['','zzz','li\nx']){type(v);assert(!press('Tab').defaultPrevented);assert.equal(x.value,v);}
-    type('li');change(el('send-mode'),'hex');assert(!press('Tab').defaultPrevented);
+    for(const v of ['','zzz','li\nx']){type(v);assert(press('Tab').defaultPrevented);assert.equal(x.value,v);}
+    type('li');change(el('send-mode'),'hex');assert(press('Tab').defaultPrevented);
     assert.deepEqual(writes,[]);assert.deepEqual(h.errors,[]);
   }finally{h.close();}
 });

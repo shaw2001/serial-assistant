@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>串口助手 v0.5.0</title>
+<title>串口助手 v0.5.1</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -115,14 +115,12 @@
       <div class="su-seg su-send-seg" role="group" aria-label="发送格式">
         <button type="button" data-send-mode="text" aria-pressed="true">文本</button>
         <button type="button" data-send-mode="hex" aria-pressed="false">HEX</button>
-        <button type="button" data-el="terminal-toggle" aria-pressed="false" disabled title="终端直通：连接后选择文本，输入立即发送，Tab 请求设备补全。收发内容可进入日志。">终端</button>
         <select class="su-sr" data-el="send-mode" aria-label="发送格式"><option value="text">文本</option><option value="hex">HEX</option></select>
       </div>
       <div class="su-inp">
         <span class="su-sr" data-el="keyboard-hint" id="send-hint">Enter 发送 · Shift+Enter 换行 · Tab 本地补全 · 再按 Tab 切换 · Esc 还原 · Shift+Tab 返回上一控件</span>
         <span class="su-sr" data-el="preview-label">最终字节</span>
-        <textarea data-el="input" aria-label="发送内容" aria-describedby="send-hint" placeholder="输入指令，Tab 补全，Enter 发送" title="文本模式：Tab 从快捷指令和当前会话历史中补全，再按 Tab 切换，Esc 还原。Shift+Tab 返回上一控件。" rows="1" spellcheck="false"></textarea>
-        <textarea data-el="terminal-input" aria-label="终端直通，键入即发送，Tab 请求设备补全，Esc 退出" placeholder="键入即发 · Tab 补全看接收区 · Esc 退出" rows="1" spellcheck="false" autocomplete="off" hidden></textarea>
+        <textarea data-el="input" aria-describedby="shell-status" aria-label="发送内容" aria-describedby="send-hint" placeholder="输入指令，Tab 补全，Enter 发送" title="文本模式：Tab 从快捷指令和当前会话历史中补全，再按 Tab 切换，Esc 还原。Shift+Tab 返回上一控件。" rows="1" spellcheck="false"></textarea>
         <code class="su-preview hide-md" data-el="preview">等待输入</code>
         <span class="su-bytes" data-el="length" title="最终字节数">0 B</span>
         <label class="su-history" title="发送历史">
@@ -144,6 +142,7 @@
       <span class="su-sr" data-el="periodic-note" hidden></span>
       <button class="su-btn su-send-button" data-action="send" data-el="send" disabled type="button">发送</button>
     </div>
+    <div class="su-inline-error" data-el="shell-status" id="shell-status" hidden role="status"></div>
     <div class="su-inline-error" data-el="input-error" hidden role="alert"></div>
   </section>
   <div class="su-rcol">
@@ -167,7 +166,7 @@
       <div class="su-stat-row"><span class="su-recd"><i></i>落盘中</span><span data-el="rate">0 B/s</span><span data-el="uptime">00:00:00</span></div>
       <span class="su-status-dot" data-el="status-dot" hidden></span>
       <span class="su-sr" data-el="status">未连接</span>
-      <span class="su-sr" data-el="version">v0.5.0</span>
+      <span class="su-sr" data-el="version">v0.5.1</span>
       <span class="su-sr" data-el="records">0 条显示</span>
       <span class="su-sr" data-el="session-info">本地运行 · 就绪</span>
       <span class="su-sr" data-el="health"></span>
