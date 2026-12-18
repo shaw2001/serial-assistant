@@ -1,81 +1,90 @@
-> **安全更新：请使用[最新稳定版](https://github.com/shaw2001/serial-assistant/releases/latest)。v0.1.0–v0.1.7 已停止支持。**
-> 默认关闭原始记录、草稿/历史落盘和自动更新；可在配置中明确开启。详见 [安全政策](SECURITY.md)。
+# SerialAssistant
 
-# 串口助手--完全Ai编写-GPT%Kimi
+面向 Windows 的轻量级本地多串口调试工具，基于 Go + WebView2 构建。支持多串口并行、J-Link RTT、多关键词日志搜索、快捷指令与智能 Tab 补全，提供免安装单文件 EXE，适合日常嵌入式开发与调试。
 
-本地多串口调试工具，支持串口、J-Link RTT、多关键词日志搜索、快捷指令和终端直通。
+## 主要特性
 
-## 下载与使用
+- **轻量单文件**：内嵌前端资源、OPPO Sans 字体与 WebView2Loader，双击即用，不依赖 Node.js，运行时不联网、无遥测。
+- **多串口与会话管理**：最多同时连接 4 个设备独立收发，指令仅发往当前标签页；支持在线修改波特率后「应用并重连」，并可单独关闭任意会话（悬停点 `×` 或按 `Delete`）而不影响其他端口。
+- **串口与 J-Link RTT**：支持文本 / HEX 收发、紧凑快捷指令、周期发送及 J-Link RTT 调试。
+- **智能 Tab 补全**：在同一个发送框内完成编辑与补全——识别到 RT-Thread MSH 提示符时触发设备端补全并同步回发送框；未识别到兼容 Shell 时自动从当前会话的发送历史与快捷指令中做本地补全，不向设备发送数据。
+- **多关键词日志搜索**：支持 `AND` / `OR` 组合、英文双引号精确短语以及 HEX 连续字节搜索，可快速跳转或开启「只看匹配」。
+- **面向终端的显示与内存控制**：默认 14px `Consolas` 等宽字体，保留空格列对齐（如 RT-Thread `ps` 输出）；日志区采用分页渲染控制长时接收内存占用，禁用 `Ctrl+滚轮` 误缩放，支持按需导出原始字节会话。
+- **隐私优先**：默认关闭原始日志落盘、草稿/历史持久化与自动更新，可在设置中按需开启。
 
-从 [GitHub Releases](https://github.com/shaw2001/serial-assistant/releases/latest) 下载 Windows x64 单文件 EXE 双击运行，或下载带有更新记录和快捷指令模板的 ZIP 解压使用。选择串口与波特率后连接。最多四个设备独立收发，指令只发送到当前标签。
+## 下载与运行
 
-已连接时修改波特率后，点击“应用并重连”；周期发送会停止，日志和其他设备保留。USB 串口需要其适配器驱动。
+前往 [Releases](https://github.com/shaw2001/serial-assistant/releases) 下载最新版本：
+- **单文件 EXE**：`SerialAssistant-<version>-win-x64.exe`，双击直接运行。
+- **便携压缩包**：`SerialAssistant-<version>-win-x64.zip`，包含更新记录与快捷指令模板。
+- **校验文件**：随版本提供 `SHA256SUMS.txt`。
 
-关闭指定会话：把鼠标移到它的标签上点 ×，或在键盘焦点位于该标签时按 Delete。关闭后台会话不切换当前端口；关闭当前会话会优先选右侧，没有右侧再选左侧。已落盘文件不会被删除。
+### 运行环境
 
-## 发送快捷键与 Tab 补全
+- **系统**：Windows 10 / 11 (x64)
+- **运行库**：Microsoft WebView2 Runtime（Windows 11 与多数 Windows 10 已内置；缺失时按程序提示安装微软官方 Evergreen Runtime）
+- **驱动**：USB 转串口设备需安装对应的适配器驱动
 
-同一个发送框即可编辑、补全和发送，不需要打开独立终端。**Enter 发送、Shift+Enter 换行**；中文输入法确认不会触发发送。普通发送成功后清空已提交的草稿，失败或发送期间又编辑的文本保留。
+配置与会话日志存放在 `%APPDATA%\SerialAssistant` 目录下。恢复历史配置后需手动重新连接，清空显示或关闭会话不会删除已落盘的日志文件。
 
-- **未识别到兼容 Shell**：文本模式下，Tab 从当前会话的发送历史和快捷指令补全光标所在词。多个候选先补共同前缀，再按 Tab 可切换；Esc 可恢复开始补全时的内容。不发设备。
-- **已识别 RT-Thread MSH 空提示符**：在原发送框内输入命令前缀，按 Tab 发送前缀和 `0x09`，不发送换行。收到可确认的设备回显后在原框显示补全，候选仍可在接收区看；按 Enter 只发设备尚未收到的后缀及所选行尾。回显无法确认时不自动执行或重发，按界面提示在设备端清空输入。设备需支持 Shell 补全。
-- 未识别到 Shell 且没有本地候选，或使用 HEX 模式时，Tab 留在输入框，不写数据；**Shift+Tab** 仍可把焦点移到上一控件。
+## 快捷键
 
-## 日志搜索
+| 快捷键 | 作用 |
+| --- | --- |
+| `Enter` | 发送当前内容（中文输入法选词确认不会误触发） |
+| `Shift+Enter` | 发送框内换行 |
+| `Tab` | 文本模式下触发补全（RT-Thread MSH 走设备补全，其余走本地历史/快捷指令补全；`Esc` 可恢复原输入） |
+| `Shift+Tab` | 焦点移至上一控件 |
+| `Ctrl+F` | 聚焦日志搜索框（`Enter` / `Shift+Enter` 跳转下一条 / 上一条） |
+| `Delete` | 焦点位于会话标签时，关闭当前选中的会话 |
 
-Ctrl+F 聚焦搜索框，默认忽略大小写，按缓存内可见方向的日志行计数。Enter / Shift+Enter 定位下一条 / 上一条，也可以打开“只看匹配”。
+## 日志搜索语法
 
-- `uart timeout`：同一行同时含两个词，顺序不限。
-- `"read failed"`：英文双引号内保留连续短语，包括空格。HEX 中搜索连续字节可用 `"AA BB"`。
-- `uart timeout | "read failed"`：满足任意一组即可。搜索字面竖线请用 `"|"`。
+搜索默认忽略大小写，支持组合条件（单次最多 256 字符、24 个关键词）：
 
-最多 256 个字符、24 个关键词。为限制密集日志的渲染开销，每行文本和 HEX 预览各最多装饰 24 处，行数统计和过滤不受影响。
+- `uart timeout`：同一行同时包含两个词，顺序不限
+- `"read failed"`：匹配包含空格的完整短语；HEX 模式下可用 `"AA BB"` 匹配连续字节
+- `uart timeout | "read failed"`：满足任意一组条件即可（搜索字面竖线请用 `"|"`）
 
-## 接收显示
-
-默认 14px 等宽文本，保留 RT-Thread `ps` 等输出中的空格和列对齐。默认关闭屏幕自动折行和时间/方向列，按设备 CR/LF/CRLF 分行。顶部可以切换接收换行规则、字号、自动折行和时间/方向。接收换行设置只影响显示，与发送的“追加 CRLF”独立；原始会话保存收到的实际字节。
-
-接收区占据窗口剩余空间，发送区和底栏保持紧凑。为控制长时间接收时的内存占用，日志区只渲染当前页，Ctrl+A 只选择本页。搜索覆盖显示缓存，长时间会话若要保留超出内存的原始数据，请提前启用「落盘」；未启用仍能导出尚未裁剪的记录。清空显示不删除会话文件。
-
-窗口禁用 Ctrl+滚轮和浏览器缩放快捷键。普通滚轮仍可浏览日志；如需放大文字，请调整日志字号或 Windows 显示缩放。
-
-长时接收或遇到内存不足时，见[内存预算与 OOM 排查](docs/MEMORY.md)。
-
-## 运行环境
-
-Windows 10 / 11 x64，Microsoft WebView2 Runtime。Windows 11 和多数 Windows 10 已有所需运行库；旧版或精简系统缺少时按程序提示从微软官方下载 Evergreen Runtime。EXE 内嵌 HTML、CSS、JavaScript、OPPO Sans 和 WebView2Loader，不捆绑浏览器，不安装应用，不需 Node.js。运行时串口操作及界面不联网。
-
-配置和原始会话存入 `%APPDATA%\SerialAssistant`，恢复已有兼容配置后需手动连接。UI 继续使用 OPPO Sans，串口数据使用 Consolas 等宽字体。
+> 为保证长时间接收时的流畅度，日志区仅渲染当前页（`Ctrl+A` 仅选中本页）。如需保存超出内存缓存的完整数据，请提前开启「落盘」。
 
 ## 从源码构建
 
-构建机需 Node.js 24、Go 1.26.12；首轮安装依赖和下载官方 OPPO Sans 需联网。字体下载有固定 SHA256 校验。
+构建环境需要 **Node.js 24** 与 **Go 1.26.12**（首次构建需联网安装依赖并拉取带 SHA256 校验的 OPPO Sans 字体）。
 
-```shell
+```bash
+# 安装依赖、运行前端测试并编译 Windows x64 单文件 EXE（支持 Linux 交叉编译）
 npm ci --ignore-scripts
 npm test
 npm run build:native
 ```
 
-生成 `release/SerialAssistant-<版本号>-win-x64.exe`，可在 Linux 交叉编译；实际 Windows 启动验证由 GitHub Actions 执行。构建脚本生成版本资源、DPI 清单，将界面和字体嵌入单文件。
+编译产物位于 `release/` 目录。
 
-```shell
-cd native
-go test -race ./internal/core
-cd ..
+### 运行测试
+
+```bash
+# Go 核心并发与逻辑测试
+cd native && go test -race ./internal/core
+
+# Linux 内核 PTY 集成测试（仅 Linux 可用）
 python3 scripts/native-pty.py
 ```
 
-最后一条仅在 Linux 上运行，验证两个真实内核 PTY 的二进制和分包中文、独立收发、原始导出、十次重连、周期发送及单设备拔出。
+## 目录结构
 
-## 结构
+```text
+├── src/renderer/                # 前端界面、分包解码与接收显示模型
+├── native/internal/core/        # Go 串口服务、编解码、配置与分段日志导出
+├── native/cmd/serial-assistant/ # Win32 串口、WebView2 桌面窗口与文件对话框
+└── native/web/                  # 构建时生成并嵌入可执行文件的前端资源
+```
 
-- `src/renderer`：共用界面、分包解码和接收显示模型。
-- `native/internal/core`：新 Go 串口服务、编码、配置、分段日志、导出。
-- `native/cmd/serial-assistant`：Win32 串口、WebView2 桌面窗口、文件对话框。
-- `native/web`：构建时生成并嵌入界面资源。
-- `src/main`、原有后端测试：v0.1.0 Node/Electron 行为参考；不进入 Windows 成品。
+> `src/main` 为早期 Node/Electron 原型参考代码，不参与当前版本打包。
 
-发布时递增 `package.json` 和锁文件中的版本，添加 `docs/releases/v<版本号>.md`。提交版本变更的 PR 只构建和验证，不发布。合并至 main 后，工作流通过前端测试、Go 并发测试、内核串口集成、安全扫描和 Windows 桌面启动检查后，创建新 Release（EXE、ZIP、SHA256SUMS.txt），不修改历史版本。
+## 安全与其他说明
 
-软件未使用签名证书。自动化检查不代替真实 USB 设备、长期满速、睡眠恢复与多种 DPI 的验收。TX 表示数据已提交驱动，不代表设备应答。第三方许可见 `THIRD_PARTY_NOTICES.md`。
+* `v0.1.0–v0.1.7` 已停止支持，请使用最新稳定版，安全策略见 [SECURITY.md](SECURITY.md)。
+* 可执行文件目前未做代码签名，首次运行可能触发 Windows SmartScreen 提示。
+* 日志中的 `TX` 仅表示数据已提交至系统串口驱动，不代表远端设备已收到或应答。
+* 第三方组件许可详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
