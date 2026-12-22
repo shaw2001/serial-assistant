@@ -1,6 +1,16 @@
 # 更新记录
 
-此文件记录 Go 代码线的变更。Rust 版本见 [Rust 更新记录](https://github.com/shaw2001/serial-assistant/blob/rust/CHANGELOG.md)。
+从 v1.0.0 起记录 Rust 代码线，下方保留 Go 版历史，便于查找迁移前的变更。
+
+## v1.0.0（Rust）— 2026-12-22
+
+- 原生后端改用 Rust，沿用 WebView2 界面、Liquid Glass 动画与折射。
+- Windows 串口收发独立，使用重叠 I/O；日志异步写入，并按可用内存和会话数调整缓存。
+- WebView2 批量数据优先使用共享内存，不可用时回退到 JSON；发布构建启用 ThinLTO。
+- Windows x64 以便携 ZIP 发布；配置目录与 Go 版分开，可通过导出和导入配置迁移。
+- Windows 构建通过；真实 USB 串口、J-Link 探针及 Windows 共享内存路径仍待实体验收。
+
+[GitHub Release](https://github.com/shaw2001/serial-assistant/releases/tag/v1.0.0) · [发布说明](https://github.com/shaw2001/serial-assistant/blob/v1.0.0/docs/releases/v1.0.0.md)
 
 ## v0.5.4
 

@@ -24,3 +24,5 @@ native/web/THIRD_PARTY_NOTICES.txt
 *.p12
 credentials*.json
 config.json
+
+rust/target/

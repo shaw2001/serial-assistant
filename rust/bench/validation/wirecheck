@@ -1,0 +1,18 @@
+   Compiling serial-assistant v0.5.4 (<build>
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.02s
+     Running `<build> /tmp/tmp.DBHdEWPZid`
+[
+  {
+    "jsonBytes": 1193577,
+    "length": 64,
+    "packetBytes": 579167,
+    "records": 4096
+  },
+  {
+    "jsonBytes": 1452218,
+    "length": 4096,
+    "packetBytes": 1069744,
+    "records": 256
+  }
+]
+wire parity, detached buffer, split UTF-8, MSH, invalid frame: PASS

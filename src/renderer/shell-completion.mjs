@@ -92,8 +92,9 @@ export function createShellCompletion({send, changed, notice, adopt}) {
     const x = get(s);
     // The suffix is sufficient to recognize an idle prompt. If one RX packet
     // crosses the bound, only keep trailing raw bytes (base64 alignment by 4).
-    const offset = Math.max(0, base64.length - Math.ceil(MAX_RX/3)*4);
-    const text = (offset ? '' : x.rx) + atob(base64.slice(offset));
+    const raw=base64 instanceof Uint8Array;
+    const offset = Math.max(0, base64.length - (raw?MAX_RX+3:Math.ceil(MAX_RX/3)*4));
+    const text = (offset ? '' : x.rx) + (raw ? String.fromCharCode(...base64.subarray(offset)) : atob(base64.slice(offset)));
     if (offset) x.first = false;
     const drop = Math.max(0,text.length-MAX_RX);
     if (drop) x.first = text[drop-1] === '\r' || text[drop-1] === '\n';

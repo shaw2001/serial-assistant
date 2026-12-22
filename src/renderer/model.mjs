@@ -68,7 +68,7 @@ export class LogModel{
   }
   consume(record){
     if(record.direction==='SYS'){this.breakStream();const row=this.row(record);row.text=record.text||'';row.sources=[record.seq];row.textBytes=2*row.text.length;this.rowBytes+=row.textBytes;this.prune();return;}
-    const data=fromBase64(record.dataBase64);
+    const data=record.dataBytes??fromBase64(record.dataBase64);
     if(record.direction==='TX'){let at=0;const decoder=new TextDecoder(this.encoding==='ascii'?'windows-1252':this.encoding);while(at<data.length){const row=this.row(record),part=data.subarray(at,Math.min(at+8192,data.length));this.part(row,part,record.seq);row.text=visibleControls(this.decode(decoder,part,at+part.length<data.length).replace(/[\r\n]/g,''));at+=part.length;}return;}
     const feed=(row,part)=>{
       this.part(row,part,record.seq);
