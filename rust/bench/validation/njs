@@ -1,0 +1,142 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+
+added 70 packages in 2s
+npm warn install-scripts 2 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   @serialport/bindings-cpp@13.0.0 (install: node-gyp-build)
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> serial-assistant@0.5.4 build
+> node scripts/build.cjs
+
+Built v0.5.4; original OPPO Sans verified; all runtime assets are local.
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> serial-assistant@0.5.4 test
+> node --test tests/*.test.cjs
+
+✔ 自动滚动关闭：新数据继续显示，视口不动，出现“新数据”提示；滚到底或点击提示后消失 (2412.355916ms)
+✔ 自动滚动关闭且超过一页：首行锚定，已读内容不被挤走 (3229.912214ms)
+✔ oldest hit, bounded paging in both directions, marker eviction and jump to latest (11453.098356ms)
+✔ long rows leave the page at either edge without truncating text or starving the target (5.509116ms)
+✔ generic button hover never repaints filled (danger/primary) buttons (2.424725ms)
+✔ filled buttons have a hover rule that keeps white text and only adjusts brightness (0.615573ms)
+✔ title-bar logo is the app icon embedded as a data: PNG, not a file reference (0.812234ms)
+✔ shipped templates parse (JSON and CSV identical) and contain the built-in examples (30.528048ms)
+✔ CSV/JSON parsing: Chinese headers, quotes, hex normalisation and Chinese errors with locations (3.795729ms)
+✔ merge updates same-named commands and appends others; replace drops everything else (2.419168ms)
+✔ sidebar import dialog: preview, merge into a new group, group filter lists it; export and templates save files (1384.860564ms)
+✔ collapsed sidebar is a clean rail with an expand button; state persists; overflow badge shows driver overruns (1172.11638ms)
+✔ quick-command group dropdown filters the list and combines with the text filter (1751.09646ms)
+✔ payload bytes, endings, UTF-8/GBK/ASCII, invalid HEX and 64 KiB bounds (32.435543ms)
+✔ four independent sessions; actual send counts after drain, raw 00..FF capture and export (35.517655ms)
+✔ failure never counts TX; queue bounded, ordered, and cancelled on close (90.053708ms)
+✔ periodic congestion skips rounds and unplugging one device preserves another (238.328245ms)
+✔ 100 open/close cycles release resources; close during opening cancels cleanly (363.907203ms)
+✔ display cache is bounded and disk capture continues; overflow disables capture visibly (122.838934ms)
+✔ atomic preferences, corrupt config recovery, and malformed import rejection (61.310972ms)
+✔ slow renderer bounds pending IPC while raw capture and RX statistics continue (318.107104ms)
+✔ cleanText strips ANSI/VT100 and applies backspace echo; plain text untouched (7.429568ms)
+✔ 保存日志: toolbar → dialog → native exportLog with valid options, success notice shows path and count (1821.588757ms)
+✔ 保存日志: a native failure is shown to the user instead of doing nothing (1043.068254ms)
+✔ visible export respects direction and multi-term filters; cache and full exports need no ID list (1128.758342ms)
+✔ Up/Down walk the send history like a terminal: newest first, stop at oldest, restore the in-progress draft (3024.532306ms)
+✔ HEX and text entries come back with their own mode, encoding and ending; the draft mode is restored (1616.532546ms)
+✔ multi-line drafts keep normal caret movement; Shift+Enter, Shift+Tab and periodic send are not hijacked (1378.175337ms)
+✔ history is ignored while periodic send runs (input is locked) (1318.11665ms)
+✔ RTT tabs use the same send box history (persisted per session) (1477.176278ms)
+✔ Enter sends latest input, Shift+Enter keeps native newline, IME confirmation and repeated keys do not send (8144.327214ms)
+✔ normal sends clear submitted drafts, retain failed drafts and never erase edits or unrelated quick-command input (7144.004237ms)
+✔ 发送框本地历史补全: Tab 不写串口；help+CRLF 恰好 6 B；发送成功不弹提示 (2844.495859ms)
+✔ Tab: common prefix, repeated candidates, cursor, undo, IME and focus without wire writes (1561.637905ms)
+✔ multiterm search: only complete rows marked, counts, filter and keyboard navigation agree (1184.661202ms)
+✔ Liquid Glass switches, checkboxes and rendering helpers are original upstream sources (1.561295ms)
+✔ fixed original controls forward actions and survive missing WebGL or rejected capture (1939.972073ms)
+✔ Liquid Glass UI is vendored verbatim, with its renderer and lens intact (2.638292ms)
+✔ glass backdrop capture excludes live serial data and the command list (0.952773ms)
+✔ auto newline: CR CR LF and LF CR are one line break; real empty lines stay; bytes are kept (4.065169ms)
+✔ log level detection: W is warning even when the text says failed; common formats (1.36203ms)
+✔ rows get per-level classes; level colours are editable and persisted; log-only dark theme toggles and persists (2760.595727ms)
+✔ stored log theme and colours are restored at startup; CSS keeps dark log opaque and scoped to the log (451.591065ms)
+✔ Ctrl+A selects one bounded page; scrolling retrieves older rows without accumulating them (3459.467211ms)
+✔ 保存日志 works without ever touching 落盘: full-session scope by default, counts from the native history (1492.646077ms)
+✔ memory heartbeat only reports counts, never serial contents or user input (406.591695ms)
+✔ UTF-8 split at every byte, fragmented CRLF, and multiple lines preserve original bytes (3.563785ms)
+✔ GBK decoding survives fragmentation and invalid binary remains inspectable (0.601261ms)
+✔ TX uses actual bytes; decoding changes do not alter raw buffers (0.41173ms)
+✔ newline-heavy traffic and encoding rebuild stay bounded; ASCII retains raw high bytes (139.025681ms)
+✔ configurable CRLF/LF/CR/none/batch rules survive split delimiters and preserve raw bytes (1.71325ms)
+✔ log pane keeps 50,000 lines; raw records stay bounded but cover the retained lines (416.955828ms)
+✔ dense control bytes do not allocate a raw fragment per byte; rebuild and HEX stay lossless (508.910635ms)
+✔ tiny reads are bounded by a separate fragment budget and preserve source IDs (294.131255ms)
+✔ zero-byte SYS diagnostics still count toward the row and record budgets (0.714602ms)
+✔ large, frequently repainted panels do not live-blur the backdrop (2.168315ms)
+✔ log rows skip off-screen layout and the log pane is contained (0.841197ms)
+✔ no transitions on layout or expensive paint properties (0.52636ms)
+✔ fromBase64 is correct and fast (1 MiB < 60 ms) (9.706785ms)
+✔ streaming appends rows without rebuilding existing row elements (1913.284483ms)
+✔ no full-window filter layer (the blurred backdrop is drawn soft, not filtered) (1.486299ms)
+✔ following the tail renders a bounded window; scrolling to the top expands it (3585.830405ms)
+✔ RTT defaults and the J-Link Commander command line shown to the user (2.067683ms)
+✔ 添加 J-Link RTT: dialog → own session tab → native open with RTT options; send to down channel, serial controls hidden, settings persisted (2946.811172ms)
+✔ JLinkRTTLogger backend stays receive-only (2598.052249ms)
+✔ persisted RTT session restores as an RTT tab; connect errors are shown in Chinese (1464.568969ms)
+✔ literal OR branches, phrases, mixed text/hex and Unicode highlight positions (2.541447ms)
+✔ dense matches and overlapping words stay bounded, no untrusted regexes (0.791376ms)
+✔ complete only the current token from local text; do not append arguments or control bytes (2.851027ms)
+✔ renderer escapes command metadata even if a malformed object reaches the UI (409.770451ms)
+✔ Ctrl+A selects only the log, inputs keep native select-all, copy yields log lines only (1222.21498ms)
+Liquid glass renderer unavailable Error: WebGL2 is not available
+    at oH (eval at <anonymous> (<build> <anonymous>:750:1459)
+    at rH (eval at <anonymous> (<build> <anonymous>:750:11363)
+    at eval (eval at <anonymous> (<build> <anonymous>:1041:85440)
+Liquid glass renderer unavailable Error: WebGL2 is not available
+    at oH (eval at <anonymous> (<build> <anonymous>:750:1459)
+    at rH (eval at <anonymous> (<build> <anonymous>:750:11363)
+    at eval (eval at <anonymous> (<build> <anonymous>:1041:85440)
+Liquid glass renderer unavailable Error: WebGL2 is not available
+    at oH (eval at <anonymous> (<build> <anonymous>:750:1459)
+    at rH (eval at <anonymous> (<build> <anonymous>:750:11363)
+    at eval (eval at <anonymous> (<build> <anonymous>:1041:85440)
+Liquid glass renderer unavailable Error: WebGL2 is not available
+    at oH (eval at <anonymous> (<build> <anonymous>:750:1459)
+    at rH (eval at <anonymous> (<build> <anonymous>:750:11363)
+    at eval (eval at <anonymous> (<build> <anonymous>:1041:85440)
+Liquid glass renderer unavailable Error: WebGL2 is not available
+    at oH (eval at <anonymous> (<build> <anonymous>:750:1459)
+    at rH (eval at <anonymous> (<build> <anonymous>:750:11363)
+    at eval (eval at <anonymous> (<build> <anonymous>:1041:85440)
+Liquid glass renderer unavailable Error: WebGL2 is not available
+    at oH (eval at <anonymous> (<build> <anonymous>:750:1459)
+    at rH (eval at <anonymous> (<build> <anonymous>:750:11363)
+    at eval (eval at <anonymous> (<build> <anonymous>:1041:85440)
+Liquid glass renderer unavailable Error: WebGL2 is not available
+    at oH (eval at <anonymous> (<build> <anonymous>:750:1459)
+    at rH (eval at <anonymous> (<build> <anonymous>:750:11363)
+    at eval (eval at <anonymous> (<build> <anonymous>:1041:85440)
+Liquid glass renderer unavailable Error: WebGL2 is not available
+    at oH (eval at <anonymous> (<build> <anonymous>:750:1459)
+    at rH (eval at <anonymous> (<build> <anonymous>:750:11363)
+    at eval (eval at <anonymous> (<build> <anonymous>:1041:85440)
+✔ original GlassTabs dock switches ports and closes any tab without remounting the active session (7143.750116ms)
+✔ single focused composer keeps plain Tab; only explicit Tab requests MSH completion (2680.557551ms)
+✔ MSH no-match, positive empty prompt cancel, and suffix-only execution (4748.450922ms)
+✔ unrelated redraws and timeouts cannot execute a trailing or different command (3581.610676ms)
+✔ device completion never crosses a switched session or reconnect; read-only RTT never writes (872.845006ms)
+✔ no false MSH prompt from busy RX, in-line mentions, or truncated logger prefixes (36.035417ms)
+✔ stylesheet is one light MasterImageBuilder glass theme over an in-app backdrop; the log stays near-opaque (7.748905ms)
+✔ app renders white with no theme toggle, ignores a stored dark preference, and never asks for a wallpaper (1114.155622ms)
+✔ desktop UI routes asynchronous sends, preserves pause, rejects bad HEX, and restores per-device drafts (5518.139795ms)
+✔ update check announces a new release, opens GitHub and remembers the ignored tag (4364.626064ms)
+✔ update check stays quiet when the backend has no update channel (875.770917ms)
+ℹ tests 82
+ℹ suites 0
+ℹ pass 82
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21640.793505

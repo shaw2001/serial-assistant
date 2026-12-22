@@ -1,90 +1,41 @@
-# SerialAssistant
+# SerialAssistant 1.0.0 · Rust
+本包为第二轮后端优化版。变更、实测和复测步骤见 Rust后端优化实测.md。
 
-面向 Windows 的轻量级本地多串口调试工具，基于 Go + WebView2 构建。支持多串口并行、J-Link RTT、多关键词日志搜索、快捷指令与智能 Tab 补全，提供免安装单文件 EXE，适合日常嵌入式开发与调试。
+基于 shaw2001/serial-assistant 0.5.4，提交 d9220362aab80b0b8081412f71d69900a6cb7e99。[下载 Windows x64 便携包](https://github.com/shaw2001/serial-assistant/releases/tag/v1.0.0)。
 
-## 主要特性
+## 运行
 
-- **轻量单文件**：内嵌前端资源、OPPO Sans 字体与 WebView2Loader，双击即用，不依赖 Node.js，运行时不联网、无遥测。
-- **多串口与会话管理**：最多同时连接 4 个设备独立收发，指令仅发往当前标签页；支持在线修改波特率后「应用并重连」，并可单独关闭任意会话（悬停点 `×` 或按 `Delete`）而不影响其他端口。
-- **串口与 J-Link RTT**：支持文本 / HEX 收发、紧凑快捷指令、周期发送及 J-Link RTT 调试。
-- **智能 Tab 补全**：在同一个发送框内完成编辑与补全——识别到 RT-Thread MSH 提示符时触发设备端补全并同步回发送框；未识别到兼容 Shell 时自动从当前会话的发送历史与快捷指令中做本地补全，不向设备发送数据。
-- **多关键词日志搜索**：支持 `AND` / `OR` 组合、英文双引号精确短语以及 HEX 连续字节搜索，可快速跳转或开启「只看匹配」。
-- **面向终端的显示与内存控制**：默认 14px `Consolas` 等宽字体，保留空格列对齐（如 RT-Thread `ps` 输出）；日志区采用分页渲染控制长时接收内存占用，禁用 `Ctrl+滚轮` 误缩放，支持按需导出原始字节会话。
-- **隐私优先**：默认关闭原始日志落盘、草稿/历史持久化与自动更新，可在设置中按需开启。
+Windows 10/11 x64，需要 Microsoft Edge WebView2 Runtime。便携包请完整解压，保留同目录的 WebView2Loader.dll，再启动 SerialAssistant.exe。程序未经签名。配置和日志位于 %APPDATA%\SerialAssistant-Rust。要迁移，请从旧版导出配置，再在新版导入。导入时关闭历史持久化、自动更新和落盘。只使用可信的本机 SEGGER 安装目录。手动检查更新仍访问原项目的 GitHub 发布页，其中的版本可能使用 Go。
 
-## 下载与运行
+## 构建与验证
 
-前往 [Releases](https://github.com/shaw2001/serial-assistant/releases) 下载最新版本：
-- **单文件 EXE**：`SerialAssistant-<version>-win-x64.exe`，双击直接运行。
-- **便携压缩包**：`SerialAssistant-<version>-win-x64.zip`，包含更新记录与快捷指令模板。
-- **校验文件**：随版本提供 `SHA256SUMS.txt`。
+在已安装 MSVC C++ 工具、Windows SDK 和 Rust stable 的 x64 Native Tools Command Prompt 中，进入源码根目录。使用 Node.js 24 构建前端，生产构建无需 Go。首次构建会从 OPPO 下载并校验字体。
 
-### 运行环境
+    npm ci
+    npm run build
 
-- **系统**：Windows 10 / 11 (x64)
-- **运行库**：Microsoft WebView2 Runtime（Windows 11 与多数 Windows 10 已内置；缺失时按程序提示安装微软官方 Evergreen Runtime）
-- **驱动**：USB 转串口设备需安装对应的适配器驱动
+    cargo build --locked --release --manifest-path rust/Cargo.toml
 
-配置与会话日志存放在 `%APPDATA%\SerialAssistant` 目录下。恢复历史配置后需手动重新连接，清空显示或关闭会话不会删除已落盘的日志文件。
+产物位于 rust/target/release/serial-assistant.exe。Windows MSVC 使用 WebView2 的静态加载器。GNU 交叉编译时需随附 WebView2Loader.dll。需要修改前端时用 Node 24 执行 npm ci 和 npm run build，然后重新编译 Rust。
 
-## 快捷键
+    npm ci
+    npm test
+    cargo test --locked --release --manifest-path rust/Cargo.toml
 
-| 快捷键 | 作用 |
-| --- | --- |
-| `Enter` | 发送当前内容（中文输入法选词确认不会误触发） |
-| `Shift+Enter` | 发送框内换行 |
-| `Tab` | 文本模式下触发补全（RT-Thread MSH 走设备补全，其余走本地历史/快捷指令补全；`Esc` 可恢复原输入） |
-| `Shift+Tab` | 焦点移至上一控件 |
-| `Ctrl+F` | 聚焦日志搜索框（`Enter` / `Shift+Enter` 跳转下一条 / 上一条） |
-| `Delete` | 焦点位于会话标签时，关闭当前选中的会话 |
+Linux 可执行完整的四路 PTY 和模拟 J-Link 测试，需要 Python 3。Windows 运行其中的通用用例。性能复现实验另需 Linux、Go 1.26.12 和 Python 3，运行 bash rust/bench/run.sh。结果会写回 rust/bench 下的 JSON 文件。
 
-## 日志搜索语法
+## 代码位置
 
-搜索默认忽略大小写，支持组合条件（单次最多 256 字符、24 个关键词）：
+- src/renderer 和 dist 保持原有页面与前端资源。rust/bridge.js 保留 serialAPI 及 80 ms 轮询。
+- rust/src/desktop.rs 管理窗口、WebView2 本地资源、IPC、文件对话框与更新查询。
+- rust/src/lib.rs 负责每个连接的收发线程、命令、周期发送、事件队列与历史缓存。
+- rust/src/journal.rs 管理异步日志与导出边界，overlapped.rs 管理 Windows I/O，packet.rs 和 rust/shared.js 实现共享内存数据通道。
+- rust/src/port.rs 负责 Windows 串口参数、流控、驱动错误统计、J-Link Commander 与 Logger。
+- rust/src/storage.rs 负责配置、隐私处理、原子保存、按序合并磁盘与内存记录。
+- rust/bench/base 只为复现 Go 对照组保留。src/main 中旧 JS 模块只供原项目测试使用。两者都不会链接到应用。
 
-- `uart timeout`：同一行同时包含两个词，顺序不限
-- `"read failed"`：匹配包含空格的完整短语；HEX 模式下可用 `"AA BB"` 匹配连续字节
-- `uart timeout | "read failed"`：满足任意一组条件即可（搜索字面竖线请用 `"|"`）
+## 测试边界
 
-> 为保证长时间接收时的流畅度，日志区仅渲染当前页（`Ctrl+A` 仅选中本页）。如需保存超出内存缓存的完整数据，请提前开启「落盘」。
+目前完成 Linux 核心、虚拟串口、模拟 RTT、原有 JS 测试与 Windows x64 交叉编译。Windows 真机启动、窗口交互、设备拔插、长时间落盘和真实探针仍待验收。新版每路独立读写，Windows 使用重叠 I/O，日志在独立线程写入。日志目录接近 1 GiB 时提前停止捕获。与旧版相比，RTT 子进程错误提示较简略，旧版诊断日志及固定 WebView2 Runtime 适配未迁移。配置校验规则也有差异。建议先用独立配置试用，保留原版。
 
-## 从源码构建
-
-构建环境需要 **Node.js 24** 与 **Go 1.26.12**（首次构建需联网安装依赖并拉取带 SHA256 校验的 OPPO Sans 字体）。
-
-```bash
-# 安装依赖、运行前端测试并编译 Windows x64 单文件 EXE（支持 Linux 交叉编译）
-npm ci --ignore-scripts
-npm test
-npm run build:native
-```
-
-编译产物位于 `release/` 目录。
-
-### 运行测试
-
-```bash
-# Go 核心并发与逻辑测试
-cd native && go test -race ./internal/core
-
-# Linux 内核 PTY 集成测试（仅 Linux 可用）
-python3 scripts/native-pty.py
-```
-
-## 目录结构
-
-```text
-├── src/renderer/                # 前端界面、分包解码与接收显示模型
-├── native/internal/core/        # Go 串口服务、编解码、配置与分段日志导出
-├── native/cmd/serial-assistant/ # Win32 串口、WebView2 桌面窗口与文件对话框
-└── native/web/                  # 构建时生成并嵌入可执行文件的前端资源
-```
-
-> `src/main` 为早期 Node/Electron 原型参考代码，不参与当前版本打包。
-
-## 安全与其他说明
-
-* `v0.1.0–v0.1.7` 已停止支持，请使用最新稳定版，安全策略见 [SECURITY.md](SECURITY.md)。
-* 可执行文件目前未做代码签名，首次运行可能触发 Windows SmartScreen 提示。
-* 日志中的 `TX` 仅表示数据已提交至系统串口驱动，不代表远端设备已收到或应答。
-* 第三方组件许可详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+建议真机按顺序检查窗口缩放和关闭、四路并发收发、USB 拔插再连接、RTS/CTS、MSH Tab 补全、RTT 上下行、80 ms 界面刷新下的长时落盘及日志导出。高负载时检查 viewDropped、captureDropped 以及驱动溢出计数。

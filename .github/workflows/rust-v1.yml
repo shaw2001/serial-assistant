@@ -1,0 +1,73 @@
+name: Rust v1.0.0 Windows x64
+on:
+  push:
+    branches: [rust]
+    paths: ['docs/releases/v1.0.0.md', '.github/workflows/rust-v1.yml']
+permissions:
+  contents: read
+concurrency: rust-release-v1.0.0
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Build Windows x64 from this Rust commit
+        shell: pwsh
+        run: |
+          if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne '1.0.0') { throw 'Wrong package version' }
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\rc.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$sdk) { throw 'Windows SDK missing' }
+          $env:PATH = "$($sdk.DirectoryName);$env:PATH"
+          rustup update stable --no-self-update
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo +stable build --release --locked --target x86_64-pc-windows-msvc --manifest-path rust/Cargo.toml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -Type Directory -Path portable,release
+          Copy-Item rust/target/x86_64-pc-windows-msvc/release/serial-assistant.exe portable/SerialAssistant.exe
+          Copy-Item README.md,RUST-NOTICES.txt,THIRD_PARTY_NOTICES.md,docs/*.csv,docs/*.json,docs/releases/v1.0.0.md portable/
+          Set-Content -Path portable/COMMIT.txt -Value $env:GITHUB_SHA -Encoding ascii
+          Compress-Archive -Path portable/* -DestinationPath release/SerialAssistant-1.0.0-win-x64.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portable-rust-x64
+          path: release/*.zip
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-rust-x64
+          path: release
+      - name: Publish v1.0.0 on the tested Rust SHA
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          zip=SerialAssistant-1.0.0-win-x64.zip
+          unzip -t "$zip"
+          test "$(unzip -p "$zip" COMMIT.txt | tr -d '\r\n')" = "$GITHUB_SHA"
+          unzip -p "$zip" SerialAssistant.exe > /tmp/serial.exe
+          file /tmp/serial.exe | grep 'PE32+.*x86-64'
+          sha256sum "$zip" > SHA256SUMS.txt
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/rust" --jq .object.sha)" = "$GITHUB_SHA"
+          existing=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v1.0.0" --jq '.[]|select(.ref=="refs/tags/v1.0.0")|.object.sha')
+          test -z "$existing"
+          gh release create v1.0.0 "$zip" SHA256SUMS.txt --target "$GITHUB_SHA" --title 'v1.0.0 · 串口助手 Rust' --notes-file ../docs/releases/v1.0.0.md --latest
