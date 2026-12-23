@@ -6,7 +6,7 @@ fn main() {
     if let Err(e) = desktop::run() {
         rfd::MessageDialog::new()
             .set_title("SerialAssistant")
-            .set_description(format!("启动失败，请检查 WebView2 Runtime。\n{e}"))
+            .set_description(format!("串口助手启动失败。\n{e}"))
             .show();
     }
 }

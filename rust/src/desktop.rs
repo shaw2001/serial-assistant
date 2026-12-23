@@ -241,25 +241,68 @@ fn reply(id: u64, v: Result<V>) -> Msg {
     };
     Msg::Reply(format!("window.__nativeResolve({id},{result})"))
 }
+enum WorkerRequest {
+    Ui(u64, String, V),
+    Mcp(
+        mcp::Query,
+        tokio::sync::oneshot::Sender<Result<mcp::Snapshot>>,
+    ),
+}
+
 pub fn run() -> Result<()> {
+    let mcp_enabled = std::env::args_os().any(|arg| arg == "--mcp");
     let dir = PathBuf::from(std::env::var_os("APPDATA").context("APPDATA 不可用")?)
         .join("SerialAssistant-Rust");
     fs::create_dir_all(&dir)?;
     let ev = EventLoopBuilder::<Msg>::with_user_event().build();
     let window = WindowBuilder::new()
-        .with_title("串口助手")
+        .with_title(if mcp_enabled {
+            "串口助手 · MCP 只读已开启"
+        } else {
+            "串口助手"
+        })
         .with_decorations(false)
         .with_inner_size(LogicalSize::new(1280., 800.))
         .with_min_inner_size(LogicalSize::new(1024., 640.))
         .build(&ev)?;
-    let (tx, rx) = mpsc::sync_channel::<(u64, String, V)>(128);
+    let (tx, rx) = mpsc::sync_channel::<WorkerRequest>(128);
+    let mcp_server = if mcp_enabled {
+        let token = std::env::var("SERIAL_ASSISTANT_MCP_TOKEN")
+            .context("MCP 需要设置 SERIAL_ASSISTANT_MCP_TOKEN")?;
+        let port = match std::env::var("SERIAL_ASSISTANT_MCP_PORT") {
+            Ok(value) => value
+                .parse::<u16>()
+                .ok()
+                .filter(|p| *p != 0)
+                .context("MCP 端口须为 1–65535")?,
+            Err(std::env::VarError::NotPresent) => mcp::DEFAULT_PORT,
+            Err(e) => return Err(e.into()),
+        };
+        let requests = tx.clone();
+        Some(mcp::start(port, token, move |query, reply| {
+            requests
+                .try_send(WorkerRequest::Mcp(query, reply))
+                .map_err(|_| anyhow::anyhow!("Desktop request queue is busy or closed"))
+        })?)
+    } else {
+        None
+    };
     let sink = ev.create_proxy();
     let mut context = wry::WebContext::new(Some(dir.join("WebView2")));
     let shutdown = tx.clone();
     let worker = thread::spawn(move || {
         let mut service = Service::new(dir.join("logs"));
         let mut last_states = Vec::new();
-        for (id, m, a) in rx {
+        for request in rx {
+            let (id, m, a) = match request {
+                WorkerRequest::Ui(id, m, a) => (id, m, a),
+                WorkerRequest::Mcp(query, reply) => {
+                    if !reply.is_closed() {
+                        let _ = reply.send(service.mcp_snapshot(query));
+                    }
+                    continue;
+                }
+            };
             if m == "quit" {
                 break;
             }
@@ -361,7 +404,7 @@ pub fn run() -> Result<()> {
             let a = v["args"].clone();
             if matches!(m, "windowCommand" | "setAlwaysOnTop" | "quit") {
                 let _ = proxy.send_event(Msg::Chrome(id, m.into(), a));
-            } else if tx.try_send((id, m.into(), a)).is_err() {
+            } else if tx.try_send(WorkerRequest::Ui(id, m.into(), a)).is_err() {
                 let _ = proxy.send_event(reply(id, Err(anyhow::anyhow!("请求队列已满"))));
             }
         })
@@ -380,6 +423,7 @@ pub fn run() -> Result<()> {
         .build(&window)?;
     let mut web = Some(web);
     let mut worker = Some(worker);
+    let mut mcp_server = mcp_server;
     ev.run(move |event, _, flow| {
         *flow = ControlFlow::Wait;
         if let Some(w) = &web {
@@ -404,7 +448,8 @@ pub fn run() -> Result<()> {
                 Event::UserEvent(Msg::Chrome(id, m, a)) => {
                     if m == "quit" {
                         web.take();
-                        let _ = shutdown.send((0, "quit".into(), V::Null));
+                        mcp_server.take();
+                        let _ = shutdown.send(WorkerRequest::Ui(0, "quit".into(), V::Null));
                         if let Some(t) = worker.take() {
                             let _ = t.join();
                         }
