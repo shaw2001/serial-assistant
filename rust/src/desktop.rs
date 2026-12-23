@@ -6,7 +6,11 @@ use std::{
     borrow::Cow,
     fs,
     path::{Path, PathBuf},
-    sync::mpsc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     thread,
     time::Duration,
 };
@@ -241,22 +245,61 @@ fn reply(id: u64, v: Result<V>) -> Msg {
     };
     Msg::Reply(format!("window.__nativeResolve({id},{result})"))
 }
+struct SendPromptGuard(Arc<AtomicBool>);
+impl Drop for SendPromptGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+fn confirm_mcp_send(pending: &mcp::PendingSend) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        IDYES, MB_DEFBUTTON2, MB_ICONWARNING, MB_SETFOREGROUND, MB_YESNO, MessageBoxW,
+    };
+    if !pending.valid_now() {
+        return false;
+    }
+    let title: Vec<u16> = "串口助手 · 确认 MCP 发送"
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    let text: Vec<u16> = pending.prompt().encode_utf16().chain([0]).collect();
+    // A separate native modal prompt leaves log reads and the app worker alive.
+    // "No" is the default; only an explicit Yes authorizes this request.
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING | MB_SETFOREGROUND,
+        ) == IDYES
+    }
+}
+
 enum WorkerRequest {
     Ui(u64, String, V),
     Mcp(
         mcp::Query,
         tokio::sync::oneshot::Sender<Result<mcp::Snapshot>>,
     ),
+    FinishMcpSend(
+        mcp::PendingSend,
+        bool,
+        tokio::sync::oneshot::Sender<Result<mcp::Snapshot>>,
+        SendPromptGuard,
+    ),
 }
 
 pub fn run() -> Result<()> {
     let mcp_enabled = std::env::args_os().any(|arg| arg == "--mcp");
+    let mcp_send_enabled = mcp_enabled && std::env::args_os().any(|arg| arg == "--mcp-write");
     let dir = PathBuf::from(std::env::var_os("APPDATA").context("APPDATA 不可用")?)
         .join("SerialAssistant-Rust");
     fs::create_dir_all(&dir)?;
     let ev = EventLoopBuilder::<Msg>::with_user_event().build();
     let window = WindowBuilder::new()
-        .with_title(if mcp_enabled {
+        .with_title(if mcp_send_enabled {
+            "串口助手 · MCP 发送需确认"
+        } else if mcp_enabled {
             "串口助手 · MCP 只读已开启"
         } else {
             "串口助手"
@@ -266,6 +309,7 @@ pub fn run() -> Result<()> {
         .with_min_inner_size(LogicalSize::new(1024., 640.))
         .build(&ev)?;
     let (tx, rx) = mpsc::sync_channel::<WorkerRequest>(128);
+    let tx = Arc::new(tx);
     let mcp_server = if mcp_enabled {
         let token = std::env::var("SERIAL_ASSISTANT_MCP_TOKEN")
             .context("MCP 需要设置 SERIAL_ASSISTANT_MCP_TOKEN")?;
@@ -279,23 +323,66 @@ pub fn run() -> Result<()> {
             Err(e) => return Err(e.into()),
         };
         let requests = tx.clone();
-        Some(mcp::start(port, token, move |query, reply| {
-            requests
-                .try_send(WorkerRequest::Mcp(query, reply))
-                .map_err(|_| anyhow::anyhow!("Desktop request queue is busy or closed"))
-        })?)
+        Some(mcp::start(
+            port,
+            token,
+            mcp_send_enabled,
+            move |query, reply| {
+                requests
+                    .try_send(WorkerRequest::Mcp(query, reply))
+                    .map_err(|_| anyhow::anyhow!("Desktop request queue is busy or closed"))
+            },
+        )?)
     } else {
         None
     };
     let sink = ev.create_proxy();
     let mut context = wry::WebContext::new(Some(dir.join("WebView2")));
     let shutdown = tx.clone();
+    let finish_send = Arc::downgrade(&tx);
     let worker = thread::spawn(move || {
         let mut service = Service::new(dir.join("logs"));
         let mut last_states = Vec::new();
+        let prompt_active = Arc::new(AtomicBool::new(false));
         for request in rx {
             let (id, m, a) = match request {
                 WorkerRequest::Ui(id, m, a) => (id, m, a),
+                WorkerRequest::Mcp(mcp::Query::Send(request), reply) => {
+                    if !mcp_send_enabled || reply.is_closed() {
+                        let _ = reply.send(Err(anyhow::anyhow!("MCP sending is unavailable")));
+                        continue;
+                    }
+                    if prompt_active.swap(true, Ordering::AcqRel) {
+                        let _ = reply.send(Err(anyhow::anyhow!(
+                            "Another send is awaiting confirmation; nothing sent"
+                        )));
+                        continue;
+                    }
+                    let guard = SendPromptGuard(prompt_active.clone());
+                    match service.prepare_mcp_send(request) {
+                        Ok(pending) => {
+                            let Some(done) = finish_send.upgrade() else {
+                                continue;
+                            };
+                            let _ = thread::Builder::new().name("mcp-approval".into()).spawn(
+                                move || {
+                                    let approved = !reply.is_closed() && confirm_mcp_send(&pending);
+                                    let _ = done.send(WorkerRequest::FinishMcpSend(
+                                        pending, approved, reply, guard,
+                                    ));
+                                },
+                            );
+                        }
+                        Err(e) => {
+                            let _ = reply.send(Err(e));
+                        }
+                    }
+                    continue;
+                }
+                WorkerRequest::FinishMcpSend(pending, approved, reply, _guard) => {
+                    service.finish_mcp_send(pending, approved, reply);
+                    continue;
+                }
                 WorkerRequest::Mcp(query, reply) => {
                     if !reply.is_closed() {
                         let _ = reply.send(service.mcp_snapshot(query));
