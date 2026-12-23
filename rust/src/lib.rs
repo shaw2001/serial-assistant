@@ -395,7 +395,11 @@ fn transmit(mut p: port::Writer, state: Shared, rx: mpsc::Receiver<Request>, sto
                             "Approval expired or port closed; nothing sent"
                         ))
                     } else {
-                        submit(&mut p, &state, &bytes).map(mcp::Snapshot::Sent)
+                        submit(&mut p, &state, &bytes)
+                            .map(mcp::Snapshot::Sent)
+                            .map_err(|e| anyhow::anyhow!(
+                                "Serial write did not complete; some bytes may have been sent. Check the device before retrying. ({e})"
+                            ))
                     };
                     let _ = reply.send(result);
                 }
