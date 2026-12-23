@@ -293,6 +293,7 @@ impl Session {
 }
 mod journal;
 pub mod mcp;
+mod mcp_send;
 #[cfg(windows)]
 mod overlapped;
 pub mod port;
@@ -301,7 +302,25 @@ pub use storage::*;
 type Shared = Arc<Mutex<Session>>;
 
 type Reply = Box<dyn FnOnce(Result<V>) + Send>;
-type Request = (String, V, Reply);
+enum Request {
+    Ui(String, V, Reply),
+    Mcp {
+        bytes: Vec<u8>,
+        expires: Instant,
+        reply: tokio::sync::oneshot::Sender<Result<mcp::Snapshot>>,
+    },
+}
+impl Request {
+    fn fail(self, reason: &str) {
+        let error = anyhow::anyhow!("{reason}");
+        match self {
+            Self::Ui(_, _, reply) => reply(Err(error)),
+            Self::Mcp { reply, .. } => {
+                let _ = reply.send(Err(error));
+            }
+        }
+    }
+}
 struct Link {
     state: Shared,
     tx: mpsc::SyncSender<Request>,
@@ -312,7 +331,7 @@ impl Link {
     fn call(&self, cmd: &str, a: V) -> Result<V> {
         let (tx, rx) = mpsc::channel();
         self.tx
-            .try_send((
+            .try_send(Request::Ui(
                 cmd.into(),
                 a,
                 Box::new(move |r| {
@@ -327,7 +346,7 @@ impl Link {
             self.stop.set();
             let _ = self
                 .tx
-                .try_send(("close".into(), V::Null, Box::new(|_| {})));
+                .try_send(Request::Ui("close".into(), V::Null, Box::new(|_| {})));
             let _ = t.join();
         }
     }
@@ -365,7 +384,23 @@ fn transmit(mut p: port::Writer, state: Shared, rx: mpsc::Receiver<Request>, sto
         match rx.recv_timeout(wait) {
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Err(mpsc::RecvTimeoutError::Timeout) => (),
-            Ok((cmd, a, reply)) => {
+            Ok(Request::Mcp {
+                bytes,
+                expires,
+                reply,
+            }) => {
+                if !reply.is_closed() {
+                    let result = if stop.get() || Instant::now() >= expires {
+                        Err(anyhow::anyhow!(
+                            "Approval expired or port closed; nothing sent"
+                        ))
+                    } else {
+                        submit(&mut p, &state, &bytes).map(mcp::Snapshot::Sent)
+                    };
+                    let _ = reply.send(result);
+                }
+            }
+            Ok(Request::Ui(cmd, a, reply)) => {
                 if cmd == "close" || stop.get() {
                     reply(Err(anyhow::anyhow!("连接已关闭")));
                     break;
@@ -423,8 +458,8 @@ fn transmit(mut p: port::Writer, state: Shared, rx: mpsc::Receiver<Request>, sto
             }
         }
     }
-    for (_, _, reply) in rx.try_iter() {
-        reply(Err(anyhow::anyhow!("连接已关闭")))
+    for request in rx.try_iter() {
+        request.fail("连接已关闭");
     }
 }
 fn drive(
@@ -459,7 +494,7 @@ fn drive(
         }
     }
     stop.set();
-    let _ = wake.try_send(("close".into(), V::Null, Box::new(|_| {})));
+    let _ = wake.try_send(Request::Ui("close".into(), V::Null, Box::new(|_| {})));
     let _ = tx.join();
     let mut x = state.lock().unwrap();
     x.periodic = V::Null;
@@ -489,11 +524,14 @@ impl Service {
             done(Err(anyhow::anyhow!("会话不存在")));
             return;
         };
-        if let Err(e) = link.tx.try_send(("send".into(), a, Box::new(done))) {
-            let (_, _, cb) = match e {
+        if let Err(e) = link
+            .tx
+            .try_send(Request::Ui("send".into(), a, Box::new(done)))
+        {
+            let request = match e {
                 mpsc::TrySendError::Full(v) | mpsc::TrySendError::Disconnected(v) => v,
             };
-            cb(Err(anyhow::anyhow!("发送队列已满或连接已关闭")));
+            request.fail("发送队列已满或连接已关闭");
         }
     }
     pub fn batch(&self) -> Batch {
@@ -747,7 +785,7 @@ mod checks {
                 Default::default(),
             )
         });
-        tx.send(("send".into(),json!(["session-test",{"mode":"text","content":"tx","encoding":"utf-8","ending":"none"}]),Box::new(|_|{}))).unwrap();
+        tx.send(Request::Ui("send".into(),json!(["session-test",{"mode":"text","content":"tx","encoding":"utf-8","ending":"none"}]),Box::new(|_|{}))).unwrap();
         started.recv_timeout(Duration::from_secs(2)).unwrap();
         master.write_all(b"RX during TX").unwrap();
         for _ in 0..100 {
@@ -758,7 +796,7 @@ mod checks {
         }
         let stats = state.lock().unwrap().snapshot();
         unblock.send(()).unwrap();
-        tx.send(("close".into(), V::Null, Box::new(|_| {})))
+        tx.send(Request::Ui("close".into(), V::Null, Box::new(|_| {})))
             .unwrap();
         // Disconnect the peer to terminate the receiver in this isolated worker test.
         drop(master);

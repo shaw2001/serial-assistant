@@ -421,6 +421,9 @@ pub(crate) struct Stop {
     event: Option<crate::overlapped::Cancel>,
 }
 impl Stop {
+    pub(crate) fn same_connection(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.flag, &other.flag)
+    }
     pub fn set(&self) {
         self.flag.store(true, std::sync::atomic::Ordering::Release);
         #[cfg(windows)]

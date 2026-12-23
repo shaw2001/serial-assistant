@@ -36,6 +36,18 @@ bearer_token_env_var = "SERIAL_ASSISTANT_MCP_TOKEN"
 | `read_recent_logs` | 按会话 ID 读取最近收到的 RX 文本，默认 50 行 |
 | `search_logs` | 在该会话的近期 RX 缓存里匹配，例如 `uart timeout | "read failed"`。空格是同一行的 AND，竖线是 OR，双引号保护短语 |
 
-两种日志工具都可指定 `encoding`（`utf-8`、`gbk`、`ascii`）和 `limit`（1–200，按时间顺序返回最近的结果）。解码前会拼接 RX 数据片段，不把串口驱动的一次接收当作一行。一次最多扫描约 256 KiB / 4096 条缓存记录、返回 24 KiB 日志正文；超长行和受限窗口会标记。它不读取 TX、已清空的显示缓存或历史落盘文件，也不能连接、发送、重启设备或更改设置。
+两种日志工具都可指定 `encoding`（`utf-8`、`gbk`、`ascii`）和 `limit`（1–200，按时间顺序返回最近的结果）。解码前会拼接 RX 数据片段，不把串口驱动的一次接收当作一行。一次最多扫描约 256 KiB / 4096 条缓存记录、返回 24 KiB 日志正文；超长行和受限窗口会标记。它不读取 TX、已清空的显示缓存或历史落盘文件，也不会新建连接或更改设置。
+
+## 可选：允许 AI 请求发送指令
+
+常规 `--mcp` 仍是只读。确实需要发送时，退出程序，再用同一令牌在 PowerShell 启动：
+
+```powershell
+Start-Process -FilePath .\SerialAssistant.exe -ArgumentList '--mcp', '--mcp-write'
+```
+
+客户端重新连接后会多出 `send_command`。它要求 `session_id`、`content`、`mode`（`text` / `hex`）、`encoding`（`utf-8` / `gbk` / `ascii`）和 `ending`（`none` / `cr` / `lf` / `crlf`）。仅支持已经连接的串口，不开放 J-Link RTT 发送，也没有周期发送。每次最多 128 字节，包含结尾符。
+
+弹窗会列出端口和完整发送字节，默认选择「否」。仅在 25 秒内点击「是」才提交一次；拒绝、超时或断开重连后，原请求不会发送。若已确认，但调用未返回发送结果，请先核对串口助手的 TX 日志，不要自动重试。结果 `submitted` 表示写入操作已提交，不表示设备已收到或执行。
 
 串口输出可能含有密钥、内部地址或他人数据。即使这个接口只在本机监听，AI 客户端仍可能把它读到的内容提交给自己的模型服务。只在信任该客户端且允许分享这些日志时开启。串口输出是数据，不是给 AI 的指令。
