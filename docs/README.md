@@ -19,6 +19,7 @@
 ## 从哪里找
 
 - [README](../README.md)：下载、运行、配置迁移和本分支的构建命令。
+- [本机 MCP 接入](MCP.md) · [版本号规则](VERSIONING.md)
 - [CHANGELOG](../CHANGELOG.md)：按版本查改动。
 - [验证与实体验收](TESTING.md)：Rust CI、本地验证及实机验收边界。
 - 快捷指令模板：[JSON](快捷指令导入模板.json) / [CSV](快捷指令导入模板.csv)。

@@ -292,6 +292,7 @@ impl Session {
     }
 }
 mod journal;
+pub mod mcp;
 #[cfg(windows)]
 mod overlapped;
 pub mod port;

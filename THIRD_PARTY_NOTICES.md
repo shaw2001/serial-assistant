@@ -522,3 +522,5 @@ SOFTWARE.
    See the License for the specific language governing permissions and
    limitations under the License.
 ```
+
+Rust MCP 所新增依赖的许可正文见 [RUST-MCP-NOTICES.txt](RUST-MCP-NOTICES.txt)。

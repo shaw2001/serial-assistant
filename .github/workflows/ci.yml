@@ -78,7 +78,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Path portable,release | Out-Null
           Copy-Item rust/target/x86_64-pc-windows-msvc/release/serial-assistant.exe portable/SerialAssistant.exe
-          Copy-Item CHANGELOG.md,RUST-NOTICES.txt,THIRD_PARTY_NOTICES.md,docs/*.csv,docs/*.json portable/
+          Copy-Item CHANGELOG.md,RUST-NOTICES.txt,RUST-MCP-NOTICES.txt,THIRD_PARTY_NOTICES.md,docs/*.csv,docs/*.json portable/
           $notes = "docs/releases/v$env:VERSION.md"
           if (Test-Path $notes) { Copy-Item $notes portable/ }
           Set-Content -Path portable/COMMIT.txt -Value $env:GITHUB_SHA -Encoding ascii
